@@ -1345,6 +1345,24 @@ function updateBackground(text) {
   }
 }
 
+const HELP_CHIP = "🆘 I'm confused, please help me";
+
+function isHelpRequest(text) {
+  return /\b(confus\w*|i('?m| am) lost|stuck|no idea|not sure|don'?t (understand|know)|do not (understand|know)|can'?t understand|please help|help me|need help|samajh nahi|samajh nhi)\b/i.test(text) ||
+    /\b(suggest|give me)\b.*\b(ideas?|topics?|options)\b/i.test(text);
+}
+
+function helpOpeningChips() {
+  return [
+    "I enjoy software & AI",
+    "I enjoy hardware, sensors & real-world systems",
+    "I like both, not sure which",
+    "Give me 3 topic ideas",
+    "I'm from CS/IT",
+    "I'm from another engineering/science branch"
+  ];
+}
+
 function wantsConclusion(text) {
   const t = String(text).trim();
   if (t.length <= 80 && /\b(conclu(de|sion)|wrap\s?up|finali[sz]e|that'?s all|we'?re done|i'?m done)\b/i.test(t)) return true;
@@ -1383,6 +1401,12 @@ function intentFor(botId, kind) {
     case "challenge":
       return `You are the Devil's Advocate this session. Respectfully challenge ONE assumption in the student's last message, but acknowledge what is strong. ` +
         (needBg ? askBg : "Keep it constructive and specific.");
+    case "open_help":
+      return `The student is not sure what topic to take and needs help. Greet ${n} warmly, reassure them that being confused at the start is normal, and do NOT challenge them. ` +
+        "In 2-3 short sentences, ask ONE easy question (their branch, or what they enjoy more: software/AI, hardware/sensors, or both) and offer 3 simple example directions they can pick from.";
+    case "help":
+      return "The student is confused or asking for help. Be extra kind and simple, and do NOT challenge them this turn. " +
+        "In 2-3 short sentences, say in plain words where they are right now, offer 2-3 concrete options they can simply choose from, and ask ONE easy question to move forward.";
     case "checkin":
       return "Give a short referee check-in: say in one line what has been agreed so far, note that every voice has been heard, and ask whether the student wants to explore one more angle.";
     case "wrapup":
@@ -1540,6 +1564,10 @@ function fallbackLine(botId, kind) {
       return needBg
         ? `I'll play **Devil's Advocate** here since I don't know your full background yet! Everyone says *"I want a project"* today, and many end up with something nobody uses. **${n}**, are you from **Computer Science (CS/IT), or from another engineering/science background** (like Civil, Mechanical, ECE, EEE, etc.)?`
         : `I'll step in as **Devil's Advocate** since I'm not much aware of your exact angle yet! What is the biggest practical hurdle or confusion you're facing right now, **${n}**? Type a quick line below.`;
+    case "open_help":
+      return `Namaste **${n}**! Being unsure at the start is completely normal, so let's make it easy. Tell me your branch (CS/IT or another), or just pick what you enjoy more: **software/AI**, **hardware/sensors**, or **both**. I'll shape a clear topic from there.`;
+    case "help":
+      return `No worries at all, **${n}**, we'll go one small step at a time. Which sounds closer to you: **software/AI**, **hardware/sensors**, or **both**? Or tell me your branch and I'll suggest 3 simple directions.`;
     case "challenge":
       return `Let me push back a little, **${n}**: can you finish and demonstrate this within one semester, or is it mostly a trend? What would make it truly yours?`;
     case "checkin":
@@ -1657,18 +1685,20 @@ function pickSpeakers(text) {
 }
 
 function nextChips(spokeWrapup) {
-  if (spokeWrapup) return ["Yes, move to conclusion!", "Let me refine one more detail", "Challenge this idea one more time"];
+  if (spokeWrapup) return ["Yes, move to conclusion!", "Let me refine one more detail", "Challenge this idea one more time", HELP_CHIP];
   if (isAiProjectTopic(state.topic) && state.userBackground === "unknown") {
     return [
       "Yes! I am from Computer Science (CS/IT)",
       "Yes! I am from a Non-CS / Core Engineering background",
-      "I am still confused between software AI and hardware/sensors"
+      "I am still confused between software AI and hardware/sensors",
+      HELP_CHIP
     ];
   }
   return [
     "What should be my very first step?",
     "Which free virtual labs can I use?",
     "Challenge this idea one more time",
+    HELP_CHIP,
     "Let's move to conclusion!"
   ];
 }
@@ -1714,9 +1744,11 @@ async function startNewDiscussion(topicText) {
   pill.classList.add("paused");
   pill.textContent = "🤖 Panel is preparing...";
 
+  const helpOpen = isHelpRequest(state.topic);
   await runChain(round, async () => {
-    // 1) AI Maa assigns / sharpens the topic
-    if (!(await botSay("aimaa", round, "open_aimaa", { firstSaffron: true }))) return;
+    // 1) AI Maa assigns / sharpens the topic (or gently helps a confused student find one)
+    if (!(await botSay("aimaa", round, helpOpen ? "open_help" : "open_aimaa", { firstSaffron: true }))) return;
+    if (helpOpen) { setQuickChips(helpOpeningChips()); return; }   // no challenge for a confused student
     if (!(await waitQuiet(readingGap(state.messages[state.messages.length - 1].text), round))) return;
 
     // 2) Devil's Advocate challenges (and asks the CS/IT vs other-branch question when relevant)
@@ -1819,7 +1851,14 @@ async function handleStudentReply(rawText) {
       return;
     }
 
-    const speakers = pickSpeakers(clean);
+    let speakers;
+    if (isHelpRequest(clean)) {
+      // A confused student gets support first: AI Maa helps, no Devil's Advocate challenge this turn
+      speakers = [{ id: "aimaa", kind: "help" }];
+      if (Math.random() < 0.5) speakers.push({ id: Math.random() < 0.5 ? "arjun" : "prakruthi", kind: "reply" });
+    } else {
+      speakers = pickSpeakers(clean);
+    }
     let spokeWrapup = false;
     for (let i = 0; i < speakers.length; i++) {
       if (i > 0) {
