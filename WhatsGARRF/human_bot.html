@@ -1203,7 +1203,6 @@
 // WhatsGARRF Discussion Room — LIVE Multi-Bot + Delinkable Standard RAG Mode
 // ============================================================
 const WORKER_URL = "https://human-mad.venuannamdas1976.workers.dev";
-const TEMP_FRAME_PASSCODE = "GARRF2026";      // testing period only
 const MAX_PASSCODE_ATTEMPTS = 3;              // after 3 wrong attempts -> Standard Guided Mode
 
 // ---- Tuning (all timings in ms) ----
@@ -1545,15 +1544,43 @@ function renderPanel() {
 // ------------------------------------------------------------
 // Entry / access (3 wrong password attempts -> Standard Guided Mode)
 // ------------------------------------------------------------
-function verifyRoomAccess(firstName, passcode) {
+async function verifyRoomAccessViaWorker(firstName, passcode) {
   const cleanCode = String(passcode || "").trim();
   if (!cleanCode) {
-    return { ok: false, error: "Please enter the room passcode or click 'Chat Without Password (Standard Mode)'." };
+    return { ok: false, invalidPass: false, error: "Please enter the room passcode or click 'Chat Without Password (Standard Mode)'." };
   }
-  if (cleanCode.toUpperCase() === TEMP_FRAME_PASSCODE) {
+  if (!LIVE_AI_CONFIGURED) {
+    return { ok: false, networkError: true, error: "LIVE Worker URL is not configured." };
+  }
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 12000);
+  try {
+    const res = await fetch(WORKER_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        source: "whatsgarrf-gd-room",
+        action: "verify_passcode",
+        firstName,
+        passcode: cleanCode,
+        testerId: getTesterId()
+      }),
+      signal: ctrl.signal
+    });
+    let data = {};
+    try { data = await res.json(); } catch (_) {}
+    if (res.status === 401 || res.status === 403 || data.valid === false) {
+      return { ok: false, invalidPass: true, error: data.error || "Incorrect passcode." };
+    }
+    if (!res.ok) {
+      return { ok: false, networkError: true, error: data.error || ("Server returned HTTP " + res.status) };
+    }
     return { ok: true, token: cleanCode };
+  } catch (err) {
+    return { ok: false, networkError: true, error: "Could not reach LIVE server right now." };
+  } finally {
+    clearTimeout(timer);
   }
-  return { ok: false, error: "Incorrect passcode." };
 }
 
 function completeEntry(firstName, isAuthorized, bannerReason) {
@@ -1575,7 +1602,8 @@ function completeEntry(firstName, isAuthorized, bannerReason) {
   openTopicSelectorModal();
 }
 
-document.getElementById("enterRoomBtn").onclick = () => {
+document.getElementById("enterRoomBtn").onclick = async () => {
+  const btn = document.getElementById("enterRoomBtn");
   const rawName = document.getElementById("firstNameInput").value.trim();
   const rawPass = document.getElementById("roomPasscodeInput").value.trim();
   const errEl = document.getElementById("entryError");
@@ -1594,8 +1622,28 @@ document.getElementById("enterRoomBtn").onclick = () => {
     return;
   }
 
-  const auth = verifyRoomAccess(firstName, rawPass);
+  const origLabel = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "Verifying with LIVE Server...";
+  errEl.style.display = "none";
+
+  let auth;
+  try {
+    auth = await verifyRoomAccessViaWorker(firstName, rawPass);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = origLabel;
+  }
+
   if (!auth.ok) {
+    if (auth.networkError) {
+      // Worker unreachable -> drop cleanly into Standard Guided Mode without penalizing attempts
+      state.passcodeToken = "";
+      showToast("LIVE server unreachable — entering Standard Guided Mode.");
+      completeEntry(firstName, false, getRagStore().notices.noLiveModeNotice);
+      return;
+    }
+
     state.wrongPassAttempts++;
     const remaining = MAX_PASSCODE_ATTEMPTS - state.wrongPassAttempts;
     if (remaining > 0) {
