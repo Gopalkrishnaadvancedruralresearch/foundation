@@ -3,31 +3,39 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>WhatsGARRF GD Room — 4 Guidance Bots + Student</title>
+  <title>WhatsGARRF GD Room — World's First Chat with Multi-agent Bots</title>
+  <link rel="icon" type="image/jpeg" href="wg.jpeg" />
+  <link rel="apple-touch-icon" href="wg.jpeg" />
   <style>
     :root {
-      --bg: #08121a;
-      --panel: rgba(13, 27, 38, 0.90);
-      --panel-2: rgba(18, 36, 50, 0.92);
-      --border: rgba(120, 210, 200, 0.18);
-      --accent: #19b394;
+      --bg-app: #0b141a;
+      --bg-panel: rgba(17, 27, 33, 0.94);
+      --bg-header: #202c33;
+      --bg-hover: #2a3942;
+      --border: #222e35;
+      --accent: #00a884;
       --accent-2: #38bdf8;
       --warn: #f59e0b;
       --danger: #ef4444;
-      --text: #eaf4f4;
-      --muted: #93b0b8;
-      --user-bubble: #0f4c45;
-      --bot-bubble: rgba(23, 44, 60, 0.94);
+      --text: #e9edef;
+      --muted: #8696a0;
+      --user-bubble: #005c4b;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(134, 150, 160, 0.28); border-radius: 6px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(134, 150, 160, 0.45); }
+
     body {
-      font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
-      background:
-        linear-gradient(180deg, rgba(6, 15, 22, 0.84), rgba(6, 15, 22, 0.92)),
-        url("garrf_bg.jpg") center/cover fixed no-repeat,
-        radial-gradient(circle at top right, #0e3545, #071018 70%);
+      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-app);
+      background-image: url("back.png");
+      background-repeat: repeat;
+      background-position: top left;
+      background-size: auto;
       color: var(--text);
       min-height: 100vh;
       display: flex;
@@ -38,7 +46,7 @@
     .gate-overlay {
       position: fixed;
       inset: 0;
-      background: rgba(4, 10, 16, 0.92);
+      background: rgba(11, 20, 26, 0.92);
       backdrop-filter: blur(8px);
       display: flex;
       align-items: center;
@@ -51,11 +59,11 @@
     .gate-card {
       width: 100%;
       max-width: 460px;
-      background: #0d1d29;
+      background: #111b21;
       border: 1px solid var(--border);
       border-radius: 16px;
       padding: 24px;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
     }
     .gate-badge {
       display: inline-block;
@@ -70,19 +78,14 @@
       border-radius: 999px;
       margin-bottom: 10px;
     }
-    .gate-card h2 {
-      font-size: 20px;
-      margin-bottom: 6px;
-    }
+    .gate-card h2 { font-size: 20px; margin-bottom: 6px; }
     .gate-card p {
       font-size: 13px;
       color: var(--muted);
       line-height: 1.5;
       margin-bottom: 16px;
     }
-    .gate-field {
-      margin-bottom: 12px;
-    }
+    .gate-field { margin-bottom: 12px; }
     .gate-field label {
       display: block;
       font-size: 12px;
@@ -94,26 +97,20 @@
       width: 100%;
       padding: 10px 12px;
       border-radius: 10px;
-      border: 1px solid rgba(148, 210, 210, 0.25);
-      background: #08131c;
+      border: 1px solid rgba(148, 210, 210, 0.22);
+      background: var(--bg-header);
       color: var(--text);
       font-size: 14px;
       outline: none;
     }
-    .gate-field input:focus {
-      border-color: var(--accent);
-    }
+    .gate-field input:focus { border-color: var(--accent); }
     .gate-error {
       font-size: 12px;
       color: #fca5a5;
       min-height: 18px;
       margin-bottom: 10px;
     }
-    .gate-actions {
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
+    .gate-actions { display: flex; gap: 10px; flex-wrap: wrap; }
     .btn {
       border: none;
       border-radius: 10px;
@@ -123,14 +120,10 @@
       cursor: pointer;
       transition: 0.18s ease;
     }
-    .btn-primary {
-      background: var(--accent);
-      color: #04211b;
-      flex: 1;
-    }
+    .btn-primary { background: var(--accent); color: #052019; flex: 1; font-weight: 700; }
     .btn-primary:hover { filter: brightness(1.08); }
     .btn-secondary {
-      background: rgba(56, 189, 248, 0.15);
+      background: rgba(56, 189, 248, 0.14);
       color: #bae6fd;
       border: 1px solid rgba(56, 189, 248, 0.3);
     }
@@ -139,9 +132,9 @@
     /* ---------- Main Layout ---------- */
     .app-shell {
       display: grid;
-      grid-template-columns: 310px 1fr;
+      grid-template-columns: 330px 1fr;
       flex: 1;
-      max-width: 1480px;
+      max-width: 1600px;
       width: 100%;
       margin: 0 auto;
       gap: 14px;
@@ -153,13 +146,14 @@
     }
 
     .sidebar {
-      background: var(--panel);
+      background: var(--bg-panel);
       border: 1px solid var(--border);
       border-radius: 16px;
       padding: 14px;
       display: flex;
       flex-direction: column;
       gap: 12px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
     }
 
     .brand-row {
@@ -167,38 +161,65 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
+      background: var(--bg-header);
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    .brand-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+    .brand-logo {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      overflow: hidden;
+      flex-shrink: 0;
+      border: 1.5px solid rgba(255, 255, 255, 0.22);
+    }
+    .brand-logo img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
     }
     .brand-title {
-      font-size: 17px;
+      font-size: 15.5px;
       font-weight: 700;
       display: flex;
       align-items: center;
       gap: 6px;
+      flex-wrap: wrap;
     }
     .pill-room {
       font-size: 10px;
-      font-weight: 700;
-      background: rgba(25, 179, 148, 0.18);
-      color: #5eead4;
-      border: 1px solid rgba(25, 179, 148, 0.35);
+      font-weight: 800;
+      background: var(--accent);
+      color: #052019;
       padding: 2px 7px;
-      border-radius: 6px;
+      border-radius: 8px;
     }
     .dir-link {
       font-size: 12px;
-      color: #cbd5e1;
+      color: #e9edef;
       text-decoration: none;
       background: rgba(255, 255, 255, 0.06);
-      padding: 5px 10px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      white-space: nowrap;
+      font-weight: 600;
     }
+    .dir-link:hover { background: var(--bg-hover); }
 
     .user-status-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      background: rgba(8, 19, 28, 0.75);
+      background: var(--bg-header);
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 8px 10px;
@@ -224,7 +245,7 @@
     }
 
     .member-card {
-      background: rgba(11, 23, 33, 0.82);
+      background: var(--bg-header);
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 9px 10px;
@@ -243,12 +264,13 @@
       font-size: 12px;
       flex-shrink: 0;
       color: #fff;
+      box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.22);
     }
-    .av-maa { background: #e11d48; }
-    .av-arjun { background: #0284c7; }
-    .av-prak { background: #059669; }
-    .av-mita { background: #2563eb; }
-    .av-you { background: #7c3aed; }
+    .av-maa { background: linear-gradient(135deg, #e11d48, #9f1239); }
+    .av-arjun { background: linear-gradient(135deg, #06b6d4, #0e7490); }
+    .av-prak { background: linear-gradient(135deg, #10b981, #047857); }
+    .av-mita { background: linear-gradient(135deg, #0ea5e9, #0369a1); }
+    .av-you { background: linear-gradient(135deg, #00a884, #0f766e); }
 
     .member-info { flex: 1; min-width: 0; }
     .member-top {
@@ -264,12 +286,12 @@
       font-weight: 700;
       padding: 2px 6px;
       border-radius: 999px;
-      background: rgba(25, 179, 148, 0.16);
+      background: rgba(0, 168, 132, 0.16);
       color: #5eead4;
       white-space: nowrap;
     }
     .role-tag.warn { background: rgba(245, 158, 11, 0.16); color: #fcd34d; }
-    .role-tag.blue { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; }
+    .role-tag.blue { background: rgba(167, 139, 250, 0.18); color: #ddd6fe; }
     .member-desc { font-size: 11px; color: var(--muted); line-height: 1.35; }
 
     .trial-box {
@@ -284,15 +306,20 @@
     .trial-box strong { color: #fbbf24; }
     .trial-box ol { margin-left: 16px; margin-top: 6px; color: var(--muted); }
 
-    /* ---------- Chat Area ---------- */
+    /* ---------- Chat Area (Matches index.html back.png Wallpaper) ---------- */
     .chat-panel {
-      background: var(--panel);
+      background-color: rgba(11, 20, 26, 0.88);
+      background-image: linear-gradient(rgba(11, 20, 26, 0.72), rgba(11, 20, 26, 0.78)), url("back.png");
+      background-repeat: repeat;
+      background-position: top left;
+      background-size: auto;
       border: 1px solid var(--border);
       border-radius: 16px;
       display: flex;
       flex-direction: column;
       min-height: 82vh;
       overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
     }
 
     .chat-header {
@@ -303,57 +330,54 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      background: rgba(9, 20, 29, 0.85);
+      background: var(--bg-header);
     }
-    .topic-title-wrap {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
+    .topic-title-wrap { display: flex; align-items: center; gap: 10px; }
     .gd-icon {
-      width: 34px;
-      height: 34px;
-      border-radius: 10px;
-      background: var(--accent);
-      color: #03221c;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #00a884, #0ea5e9);
+      color: #fff;
       font-weight: 800;
       font-size: 13px;
       display: flex;
       align-items: center;
       justify-content: center;
+      box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.22);
     }
-    .header-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
+    .header-actions { display: flex; flex-wrap: wrap; gap: 8px; }
     .chip-btn {
-      border: 1px solid var(--border);
+      border: 1px solid rgba(255, 255, 255, 0.12);
       background: rgba(255, 255, 255, 0.06);
       color: var(--text);
-      padding: 6px 11px;
-      border-radius: 999px;
+      padding: 6px 12px;
+      border-radius: 18px;
       font-size: 12px;
       font-weight: 600;
       cursor: pointer;
+      transition: 0.2s;
     }
-    .chip-btn:hover { background: rgba(255, 255, 255, 0.13); }
+    .chip-btn:hover { background: var(--bg-hover); }
     .chip-btn.accent {
       background: var(--accent);
-      color: #03221c;
-      border-color: transparent;
+      color: #052019;
+      border-color: var(--accent);
+      font-weight: 700;
     }
+    .chip-btn.accent:hover { filter: brightness(1.08); }
 
     .status-strip {
       padding: 7px 16px;
       font-size: 12px;
-      background: rgba(11, 25, 36, 0.9);
-      border-bottom: 1px solid var(--border);
+      background: rgba(14, 165, 233, 0.1);
+      border-bottom: 1px solid rgba(14, 165, 233, 0.2);
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      color: var(--muted);
+      color: #bae6fd;
+      flex-wrap: wrap;
     }
 
     .fallback-banner {
@@ -376,35 +400,90 @@
       gap: 12px;
     }
 
+    .welcome-card {
+      background: var(--bg-header);
+      border: 1.5px solid #ff9933;
+      border-radius: 14px;
+      padding: 16px;
+      max-width: 720px;
+      line-height: 1.55;
+      font-size: 13.5px;
+      box-shadow: 0 0 0 1px rgba(255, 153, 51, 0.22), 0 4px 14px rgba(0, 0, 0, 0.28);
+    }
+    .welcome-card h4 {
+      color: #5eead4;
+      font-size: 15px;
+      margin-bottom: 6px;
+    }
+    .welcome-topic-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+    .welcome-topic-row input {
+      flex: 1;
+      min-width: 220px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: #111b21;
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+    }
+
     .msg-row {
       display: flex;
       flex-direction: column;
-      max-width: 78%;
+      max-width: min(82%, 720px);
     }
-    .msg-row.user {
-      align-self: flex-end;
-    }
-    .msg-row.bot {
-      align-self: flex-start;
-    }
+    .msg-row.user { align-self: flex-end; }
+    .msg-row.bot { align-self: flex-start; }
 
     .bubble {
-      padding: 10px 14px;
-      border-radius: 14px;
-      font-size: 13.5px;
-      line-height: 1.5;
-      border: 1px solid var(--border);
+      padding: 11px 15px;
+      border-radius: 12px;
+      font-size: 14px;
+      line-height: 1.55;
+      border: 1px solid rgba(255, 255, 255, 0.08);
       word-wrap: break-word;
-    }
-    .msg-row.bot .bubble {
-      background: var(--bot-bubble);
-      border-top-left-radius: 4px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
     }
     .msg-row.user .bubble {
       background: var(--user-bubble);
-      border-color: rgba(45, 212, 191, 0.35);
-      border-top-right-radius: 4px;
+      border-color: rgba(0, 168, 132, 0.45);
+      border-top-right-radius: 3px;
     }
+
+    /* Distinct background & accent border per bot */
+    .bubble.bot-maa {
+      background: linear-gradient(135deg, rgba(66, 22, 42, 0.94), rgba(43, 24, 48, 0.94));
+      border-left: 4px solid #fb7185;
+      border-top-left-radius: 3px;
+    }
+    .bubble.bot-maa .sender-name { color: #fda4af; }
+
+    .bubble.bot-arjun {
+      background: linear-gradient(135deg, rgba(16, 44, 68, 0.95), rgba(22, 34, 58, 0.95));
+      border-left: 4px solid #38bdf8;
+      border-top-left-radius: 3px;
+    }
+    .bubble.bot-arjun .sender-name { color: #7dd3fc; }
+
+    .bubble.bot-prakruthi {
+      background: linear-gradient(135deg, rgba(14, 52, 44, 0.95), rgba(18, 42, 50, 0.95));
+      border-left: 4px solid #34d399;
+      border-top-left-radius: 3px;
+    }
+    .bubble.bot-prakruthi .sender-name { color: #6ee7b7; }
+
+    .bubble.bot-mita {
+      background: linear-gradient(135deg, rgba(40, 28, 68, 0.95), rgba(27, 34, 62, 0.95));
+      border-left: 4px solid #a78bfa;
+      border-top-left-radius: 3px;
+    }
+    .bubble.bot-mita .sender-name { color: #c4b5fd; }
 
     .bubble-head {
       display: flex;
@@ -412,91 +491,114 @@
       justify-content: space-between;
       gap: 12px;
       margin-bottom: 4px;
-      font-size: 11px;
+      font-size: 11.5px;
     }
     .sender-name { font-weight: 700; color: #5eead4; }
-    .sender-role { color: var(--muted); font-size: 10px; }
+    .sender-role { color: var(--muted); font-size: 10.5px; }
     .bubble-time {
       text-align: right;
-      font-size: 10px;
+      font-size: 10.5px;
       color: var(--muted);
-      margin-top: 4px;
+      margin-top: 5px;
     }
 
+    /* Bottom Typing Indicator */
     .typing-indicator {
       display: none;
-      padding: 6px 16px;
-      font-size: 12px;
-      color: #7dd3fc;
-      font-style: italic;
+      padding: 8px 16px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #5eead4;
+      background: rgba(17, 27, 33, 0.95);
+      border-top: 1px solid var(--border);
+      align-items: center;
+      gap: 8px;
     }
-    .typing-indicator.show { display: block; }
+    .typing-indicator.show { display: flex; }
+    .typing-dots {
+      display: inline-flex;
+      gap: 3px;
+    }
+    .typing-dots span {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: bounceDot 1.1s infinite ease-in-out;
+    }
+    .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes bounceDot {
+      0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
+      40% { transform: translateY(-4px); opacity: 1; }
+    }
 
     /* ---------- Quick Topics / Guided Links ---------- */
     .quick-bar {
-      padding: 10px 16px 4px;
+      padding: 8px 14px;
       display: flex;
       flex-wrap: wrap;
-      gap: 7px;
+      gap: 6px;
       border-top: 1px solid var(--border);
-      background: rgba(9, 20, 29, 0.72);
+      background: rgba(17, 27, 33, 0.88);
     }
     .quick-pill {
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid var(--border);
-      color: #dbeafe;
+      background: var(--bg-header);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: var(--text);
       font-size: 11.5px;
-      padding: 6px 11px;
-      border-radius: 999px;
+      padding: 5px 11px;
+      border-radius: 16px;
       cursor: pointer;
+      transition: 0.2s;
     }
     .quick-pill:hover {
-      background: rgba(25, 179, 148, 0.22);
       border-color: var(--accent);
+      color: #5eead4;
     }
 
-    /* ---------- Input Bar ---------- */
+    /* ---------- Input Bar (Matches index.html Composer) ---------- */
     .composer {
-      padding: 10px 16px 14px;
+      padding: 9px 12px;
       display: flex;
-      gap: 10px;
-      background: rgba(9, 20, 29, 0.88);
+      align-items: center;
+      gap: 8px;
+      background: var(--bg-header);
+      border-top: 1px solid var(--border);
     }
     .composer input {
       flex: 1;
-      padding: 11px 14px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: #07121a;
+      min-width: 0;
+      padding: 10px 14px;
+      border-radius: 22px;
+      border: none;
+      background: #2a3942;
       color: var(--text);
-      font-size: 13.5px;
+      font-size: 14px;
       outline: none;
     }
-    .composer input:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
-    }
+    .composer input:disabled { opacity: 0.55; cursor: not-allowed; }
     .send-btn {
-      width: 42px;
-      height: 42px;
+      width: 40px;
+      height: 40px;
       border-radius: 50%;
       border: none;
       background: var(--accent);
-      color: #03221c;
-      font-size: 16px;
+      color: #06211b;
+      font-size: 17px;
       font-weight: 800;
       cursor: pointer;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
     }
-    .send-btn:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-    }
+    .send-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
     /* ---------- University Modal ---------- */
     .uni-modal {
       position: fixed;
       inset: 0;
-      background: rgba(4, 10, 16, 0.88);
+      background: rgba(0, 0, 0, 0.78);
       display: none;
       align-items: center;
       justify-content: center;
@@ -506,35 +608,86 @@
     .uni-modal.show { display: flex; }
     .uni-card {
       width: 100%;
-      max-width: 680px;
+      max-width: 720px;
       max-height: 85vh;
       overflow-y: auto;
-      background: #0d1d29;
+      background: #111b21;
       border: 1px solid var(--border);
       border-radius: 16px;
       padding: 20px;
     }
     .uni-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
       gap: 10px;
       margin-top: 12px;
     }
     .uni-item {
-      background: rgba(8, 19, 28, 0.85);
+      background: var(--bg-header);
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 10px;
+      padding: 11px;
       font-size: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
     }
-    .uni-item a { color: #5eead4; text-decoration: none; font-weight: 600; }
+    .uni-item a { color: #5eead4; text-decoration: none; font-weight: 600; font-size: 11.5px; }
 
-    footer {
+    /* ---------- Powered By Strip & Footer (Matches index.html) ---------- */
+    .powered-strip {
+      width: 100%;
+      max-width: 1600px;
+      margin: 0 auto;
+      background: #162229;
+      border-top: 1px solid var(--border);
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      padding: 6px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: #cbd5e1;
+      flex-shrink: 0;
+    }
+    .powered-logo {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      flex-shrink: 0;
+    }
+    .powered-strip strong { color: #5eead4; font-weight: 700; }
+    .flag-group { display: inline-flex; align-items: center; gap: 6px; }
+    .flag-icon {
+      width: 22px;
+      height: 15px;
+      border-radius: 2px;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.2);
+      display: inline-block;
+      vertical-align: middle;
+    }
+
+    .wg-footer {
+      width: 100%;
+      max-width: 1600px;
+      margin: 0 auto;
+      background: #0d161b;
+      border-top: 1px solid var(--border);
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      padding: 6px 14px;
       text-align: center;
       font-size: 11.5px;
       color: var(--muted);
-      padding: 10px 14px 16px;
+      flex-shrink: 0;
     }
+    .wg-footer strong { color: #e2e8f0; font-weight: 600; }
   </style>
 </head>
 <body>
@@ -543,14 +696,13 @@
   <div class="gate-overlay" id="gateOverlay">
     <div class="gate-card">
       <div class="gate-badge">TRIAL VERSION • FIRST 25 TESTERS</div>
-      <h2>WhatsGARRF Group Discussion Room</h2>
+      <h2>WhatsGARRF Global Discussion Room</h2>
       <p>
-        Enter your first name and room passcode to unlock <strong>LIVE 4-Bot Round-Table Mode</strong>,
-        or preview in <strong>Standard Guided Mode</strong>.
+        Open to students worldwide across any branch or interest. Enter your first name and room passcode to unlock <strong>LIVE 4-Bot Round-Table Mode</strong>, or preview in <strong>Standard Guided Mode</strong>.
       </p>
       <div class="gate-field">
         <label for="studentNameInput">Your First Name</label>
-        <input id="studentNameInput" type="text" placeholder="e.g., Venu, Aarav, Priya" maxlength="32" />
+        <input id="studentNameInput" type="text" placeholder="e.g., Venu, Aarav, Priya, Mei" maxlength="32" />
       </div>
       <div class="gate-field">
         <label for="passcodeInput">Room Passcode (for LIVE AI)</label>
@@ -568,11 +720,11 @@
   <div class="uni-modal" id="uniModal">
     <div class="uni-card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
-        <h3>Top Global Universities &amp; GARRF Virtual Lab Alignment</h3>
+        <h3>Global Universities &amp; GARRF Virtual Lab Alignment</h3>
         <button class="chip-btn" id="closeUniBtn">Close</button>
       </div>
       <p style="font-size:12px;color:var(--muted);margin-top:6px;">
-        Explore flagship engineering &amp; AI programs and align your project portfolio with GARRF Virtual Labs (330+ free simulators), referral letters, and industrial product prototypes.
+        Pick a university below to start a paced discussion on admissions, research alignment, and GARRF virtual lab prototypes (330+ free labs, industrial product projects, and referral letters).
       </p>
       <div class="uni-grid" id="uniGrid"></div>
     </div>
@@ -582,8 +734,11 @@
     <!-- Left Sidebar -->
     <aside class="sidebar">
       <div class="brand-row">
-        <div class="brand-title">WhatsGARRF <span class="pill-room">GD ROOM</span></div>
-        <a class="dir-link" href="https://garrf.in/WhatsGARRF/" target="_blank" rel="noopener">← Directory</a>
+        <div class="brand-left">
+          <div class="brand-logo"><img src="wg.jpeg" alt="WhatsGARRF Logo" /></div>
+          <div class="brand-title">WhatsGARRF <span class="pill-room">GD ROOM</span></div>
+        </div>
+        <a class="dir-link" href="index.html">← Directory</a>
       </div>
 
       <div class="user-status-bar">
@@ -596,7 +751,7 @@
 
       <div class="section-label">
         <span>ACTIVE ROOM PANEL (5 MEMBERS)</span>
-        <span>LIVE TURN-TAKING</span>
+        <span>PACED TURN-TAKING</span>
       </div>
 
       <div class="member-card">
@@ -606,7 +761,7 @@
             <span class="member-name">AI Maa</span>
             <span class="role-tag">Anchor &amp; Topic Initiator</span>
           </div>
-          <div class="member-desc">Frames the topic warmly, checks alignment with you, and shapes project direction.</div>
+          <div class="member-desc">Frames any topic warmly, welcomes global perspectives, and asks a focused opening question.</div>
         </div>
       </div>
 
@@ -617,7 +772,7 @@
             <span class="member-name">AI Arjun</span>
             <span class="role-tag warn">Devil's Advocate</span>
           </div>
-          <div class="member-desc">Tests technical depth, branch background (CS vs Core), and practical feasibility.</div>
+          <div class="member-desc">Tests technical depth, branch background, and real-world feasibility after you read &amp; pause.</div>
         </div>
       </div>
 
@@ -628,7 +783,7 @@
             <span class="member-name">Prakruthi</span>
             <span class="role-tag">Practical &amp; GARRF Lab Guide</span>
           </div>
-          <div class="member-desc">Maps ideas to 330+ free virtual labs on GARRF.in &amp; Singapore-style execution.</div>
+          <div class="member-desc">Maps ideas to 330+ free virtual labs on GARRF.in, industrial product builds &amp; referral paths.</div>
         </div>
       </div>
 
@@ -639,7 +794,7 @@
             <span class="member-name">Mita (Mithali)</span>
             <span class="role-tag blue">Referee</span>
           </div>
-          <div class="member-desc">Balances turns, keeps focus, checks consensus, and leads the final conclusion.</div>
+          <div class="member-desc">Balances turns, keeps the thread focused across any topic, and leads the final wrap-up.</div>
         </div>
       </div>
 
@@ -650,17 +805,16 @@
             <span class="member-name" id="sidebarUserName">You</span>
             <span class="role-tag">LIVE Participant</span>
           </div>
-          <div class="member-desc">Active participant — type freely to steer the panel.</div>
+          <div class="member-desc">Active participant — bots pause while you type or read.</div>
         </div>
       </div>
 
       <div class="trial-box">
         <strong>▲ TRIAL VERSION (First 25 Testers Only):</strong> For others, please wait for full deployment.
         <ol>
-          <li>Set your Topic (e.g., AI Project or Servant Leadership).</li>
-          <li>AI Maa opens &amp; asks your view.</li>
-          <li>AI Arjun challenges feasibility to test clarity.</li>
-          <li>Read &amp; type anytime — bots pause while you read/type.</li>
+          <li>Choose or type <strong>any topic</strong> (or pick a university).</li>
+          <li>Bots speak one at a time with a typing indicator and reading pause.</li>
+          <li>Bots pause immediately if you start typing.</li>
           <li>Tap <em>Move to Conclusion</em> whenever ready to wrap up.</li>
         </ol>
       </div>
@@ -672,12 +826,12 @@
         <div class="topic-title-wrap">
           <div class="gd-icon">GD</div>
           <div>
-            <div style="font-weight:700;font-size:15px;" id="headerTopicTitle">GD: Industrial AI &amp; Virtual Labs</div>
+            <div style="font-weight:700;font-size:15px;" id="headerTopicTitle">GD: Choose Your Topic or University</div>
             <div style="font-size:11.5px;color:var(--muted);">AI Maa • AI Arjun • Prakruthi • Mita (Referee) + You</div>
           </div>
         </div>
         <div class="header-actions">
-          <button class="chip-btn accent" id="newTopicBtn">+ New Topic</button>
+          <button class="chip-btn accent" id="newTopicBtn">+ Set Topic</button>
           <button class="chip-btn" id="openUniBtn">🌐 Top 100 Unis &amp; Map</button>
           <button class="chip-btn" id="concludeBtn">🏁 Move to Conclusion</button>
           <button class="chip-btn" id="resetBtn">↺ Reset</button>
@@ -685,15 +839,18 @@
       </div>
 
       <div class="status-strip">
-        <span id="liveTopicLine">🟢 LIVE • Topic: Industrial AI &amp; Virtual Labs</span>
-        <span id="timerStatus">⏸ Read &amp; type when ready</span>
+        <span id="liveTopicLine">🟢 LIVE • Waiting for your topic or university selection</span>
+        <span id="timerStatus">⏸ Bots wait for you — no auto-spam</span>
       </div>
 
       <div class="fallback-banner" id="fallbackBanner"></div>
 
       <div class="messages-box" id="messagesBox"></div>
 
-      <div class="typing-indicator" id="typingIndicator">Bot is thinking...</div>
+      <div class="typing-indicator" id="typingIndicator">
+        <span class="typing-dots"><span></span><span></span><span></span></span>
+        <span id="typingLabel">Bot is typing...</span>
+      </div>
 
       <div class="quick-bar" id="quickBar"></div>
 
@@ -701,7 +858,7 @@
         <input
           id="chatInput"
           type="text"
-          placeholder="Read & type your thought with the 4 bots..."
+          placeholder="Type any topic or your thought to begin..."
           autocomplete="off"
         />
         <button class="send-btn" id="sendBtn" title="Send">➤</button>
@@ -709,9 +866,45 @@
     </main>
   </div>
 
-  <footer>
-    Powered by <strong>GopalKrishna Advanced Rural Research Foundation (GARRF)</strong> • India &amp; Singapore<br />
-    Copyright © Dr. Annamdas Venu Gopal Madhav 2026 — Proprietary Product of GARRF.
+  <!-- Powered By Strip & Footer (Matches index.html) -->
+  <div class="powered-strip">
+    <img class="powered-logo" src="wg.jpeg" alt="WhatsGARRF Logo" />
+    <span>Powered by <strong>GopalKrishna Advanced Rural Research Foundation (GARRF)</strong></span>
+    <span class="flag-group" aria-label="India and Singapore">
+      <svg class="flag-icon" viewBox="0 0 900 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="India Flag">
+        <rect width="900" height="200" fill="#FF9933"/>
+        <rect y="200" width="900" height="200" fill="#FFFFFF"/>
+        <rect y="400" width="900" height="200" fill="#138808"/>
+        <g transform="translate(450,300)">
+          <circle r="72" fill="none" stroke="#000080" stroke-width="8"/>
+          <circle r="14" fill="#000080"/>
+          <line x1="0" y1="-72" x2="0" y2="72" stroke="#000080" stroke-width="5"/>
+          <line x1="-72" y1="0" x2="72" y2="0" stroke="#000080" stroke-width="5"/>
+          <line x1="-51" y1="-51" x2="51" y2="51" stroke="#000080" stroke-width="5"/>
+          <line x1="-51" y1="51" x2="51" y2="-51" stroke="#000080" stroke-width="5"/>
+        </g>
+      </svg>
+      <span>India</span>
+      <span>•</span>
+      <svg class="flag-icon" viewBox="0 0 900 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Singapore Flag">
+        <rect width="900" height="300" fill="#EF3340"/>
+        <rect y="300" width="900" height="300" fill="#FFFFFF"/>
+        <circle cx="215" cy="150" r="102" fill="#FFFFFF"/>
+        <circle cx="250" cy="150" r="92" fill="#EF3340"/>
+        <g fill="#FFFFFF">
+          <polygon points="295,78 302,98 323,98 306,110 312,130 295,118 278,130 284,110 267,98 288,98"/>
+          <polygon points="236,120 242,137 260,137 245,147 251,164 236,154 221,164 227,147 212,137 230,137"/>
+          <polygon points="354,120 360,137 378,137 363,147 369,164 354,154 339,164 345,147 330,137 348,137"/>
+          <polygon points="258,186 264,203 282,203 267,213 273,230 258,220 243,230 249,213 234,203 252,203"/>
+          <polygon points="332,186 338,203 356,203 341,213 347,230 332,220 317,230 323,213 308,203 326,203"/>
+        </g>
+      </svg>
+      <span>Singapore</span>
+    </span>
+  </div>
+
+  <footer class="wg-footer">
+    <strong>Copyright © Dr. Annamdas Venu Gopal Madhav 2026</strong> — Proprietary Product of GARRF.
   </footer>
 
   <!-- Optional RAG files in same folder -->
@@ -721,37 +914,48 @@
   <script>
     const WORKER_URL = "https://human-mad.venuannamdas1976.workers.dev/";
 
+    const READING_PAUSE_MS = 3200;
+    const MIN_TYPING_DISPLAY_MS = 1200;
+
     const STATE = {
       userName: "Student",
       passcode: "",
       isLive: false,
       failedAttempts: 0,
-      topic: "Industrial AI & Virtual Labs",
+      topic: "",
+      topicSelected: false,
       history: [],
       isGenerating: false,
-      idleTimer: null
+      userDrafting: false,
+      draftIdleTimer: null,
+      turnGeneration: 0,
+      lastBotKey: "mita"
     };
 
     const BOTS = {
       maa: {
         name: "AI Maa",
         role: "Anchor & Topic Initiator",
-        prompt: "You are AI Maa, warm and encouraging anchor of the WhatsGARRF Discussion Room. Frame the topic clearly, connect to the student's goal, and end with one focused question. Keep under 65 words."
+        cssClass: "bot-maa",
+        prompt: "You are AI Maa, warm, knowledgeable, and globally minded anchor of the WhatsGARRF Discussion Room. Answer the student's question accurately with concrete facts, connect to their academic or project goal, and end with one focused question. Keep under 75 words."
       },
       arjun: {
         name: "AI Arjun",
         role: "Devil's Advocate",
-        prompt: "You are AI Arjun, sharp technical devil's advocate in WhatsGARRF. Challenge assumptions, test hardware/software feasibility, and ask one probing engineering question. Keep under 65 words."
+        cssClass: "bot-arjun",
+        prompt: "You are AI Arjun, sharp and insightful technical devil's advocate in WhatsGARRF. Build directly on the student's latest question, probe real-world trade-offs, research depth, or feasibility, and ask one sharp question. Keep under 75 words."
       },
       prakruthi: {
         name: "Prakruthi",
         role: "Practical & GARRF Lab Guide",
-        prompt: "You are Prakruthi, practical lab guide for GARRF.in (330+ free virtual engineering labs, Kalam Zero Lab, Virtual AISIA Lab). Suggest concrete simulations or prototypes the student can build right away. Keep under 65 words."
+        cssClass: "bot-prakruthi",
+        prompt: "You are Prakruthi, practical research & lab mentor for GARRF.in (330+ free virtual engineering labs, Virtual AISIA Lab, Kalam Zero Lab). Connect the student's specific topic or faculty/university interest to hands-on virtual simulations, industrial prototypes, or referral portfolios. Keep under 75 words."
       },
       mita: {
         name: "Mita (Mithali)",
         role: "Referee",
-        prompt: "You are Mita (Mithali), calm referee of WhatsGARRF. Synthesize the discussion, keep everyone aligned, and highlight actionable next steps including GARRF project portfolios. Keep under 65 words."
+        cssClass: "bot-mita",
+        prompt: "You are Mita (Mithali), calm and sharp referee of WhatsGARRF. Directly address the student's latest question, synthesize perspectives fairly, and highlight actionable next steps. Keep under 75 words."
       }
     };
 
@@ -759,27 +963,20 @@
       { name: "Nanyang Technological University (NTU), Singapore", focus: "Mechanical, Aerospace, Civil & AI Systems", link: "https://www.ntu.edu.sg/admissions/graduate" },
       { name: "National University of Singapore (NUS)", focus: "Robotics, Computing & Smart Engineering", link: "https://nusgs.nus.edu.sg/" },
       { name: "Indian Institute of Science (IISc), Bangalore", focus: "Interdisciplinary AI, Robotics & Core Sciences", link: "https://iisc.ac.in/admissions/" },
+      { name: "IIT Delhi", focus: "Civil Engineering, Smart Structures & Dynamics (SHM), AI & Robotics", link: "https://home.iitd.ac.in/" },
       { name: "IIT Madras", focus: "Robotics, Data Science & Interdisciplinary Research", link: "https://www.iitm.ac.in/academics" },
       { name: "University of Pittsburgh, USA", focus: "Structural Health Monitoring & Bio/Mech Engineering", link: "https://www.engineering.pitt.edu/" },
       { name: "ETH Zurich, Switzerland", focus: "Autonomous Robotics & Computational Science", link: "https://ethz.ch/en/studies.html" }
     ];
 
-    const GUIDED_PROMPTS = [
-      "What should be my very first step?",
-      "Which free virtual labs on GARRF can I use?",
-      "Challenge this idea one more time",
-      "How do I earn a GARRF project referral letter?",
+    const INITIAL_PROMPTS = [
+      "What research labs & professors should I explore?",
+      "Which free virtual labs on GARRF match this?",
+      "How do I build an industrial project portfolio?",
+      "What are the admission or eligibility steps?",
       "Let's move to conclusion!"
     ];
 
-    const TOPIC_PRESETS = [
-      "Robotics + AI at IIT Madras or NTU Singapore",
-      "Structural Health Monitoring with PZT Sensors & AI",
-      "Building an Industrial Product Prototype on GARRF",
-      "Preparing for Top-100 Global MS / PhD Admissions"
-    ];
-
-    // ---------- Text Cleaning & Formatting ----------
     function cleanBotText(raw) {
       let text = String(raw || "")
         .replace(/<think>[\s\S]*?<\/think>/gi, "")
@@ -810,9 +1007,7 @@
     function formatText(raw) {
       const cleaned = cleanBotText(raw);
       let safe = escapeHtml(cleaned);
-      // Convert matched **bold** pairs into <strong>
       safe = safe.replace(/\*\*([^*\n]+?)\*\*/g, "<strong>$1</strong>");
-      // Strip any stray unclosed ** or * markers
       safe = safe.replace(/\*\*+/g, "").replace(/(^|\s)\*(?=\S)/g, "$1");
       return safe.replace(/\n/g, "<br>");
     }
@@ -821,27 +1016,43 @@
       return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     }
 
-    // ---------- UI Helpers ----------
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function setTimerStatus(msg) {
+      document.getElementById("timerStatus").textContent = msg;
+    }
+
     function updateModeUI() {
       const badge = document.getElementById("modeBadge");
       const input = document.getElementById("chatInput");
       const sendBtn = document.getElementById("sendBtn");
       const liveLine = document.getElementById("liveTopicLine");
+      const titleEl = document.getElementById("headerTopicTitle");
+
+      titleEl.textContent = STATE.topicSelected ? `GD: ${STATE.topic}` : "GD: Choose Your Topic or University";
 
       if (STATE.isLive) {
         badge.className = "mode-badge live";
         badge.textContent = "🟢 LIVE Mode";
         input.disabled = false;
         sendBtn.disabled = false;
-        input.placeholder = "Read & type your thought with the 4 bots...";
-        liveLine.textContent = `🟢 LIVE • Topic: ${STATE.topic}`;
+        input.placeholder = STATE.topicSelected
+          ? "Ask any follow-up question or share your view..."
+          : "Type any topic or question to begin...";
+        liveLine.textContent = STATE.topicSelected
+          ? `🟢 LIVE • Topic: ${STATE.topic}`
+          : "🟢 LIVE • Waiting for your topic or university selection";
       } else {
         badge.className = "mode-badge guided";
         badge.textContent = "🟡 Guided Mode";
         input.disabled = true;
         sendBtn.disabled = true;
         input.placeholder = "Free typing disabled in Guided Mode — pick a guided prompt above";
-        liveLine.textContent = `🟡 GUIDED • Topic: ${STATE.topic}`;
+        liveLine.textContent = STATE.topicSelected
+          ? `🟡 GUIDED • Topic: ${STATE.topic}`
+          : "🟡 GUIDED • Pick a guided prompt or university";
       }
     }
 
@@ -859,13 +1070,48 @@
       banner.textContent = "";
     }
 
-    function appendMessage(sender, role, text, isUser = false) {
+    function renderWelcomePrompt() {
+      const box = document.getElementById("messagesBox");
+      box.innerHTML = `
+        <div class="welcome-card" id="welcomeCard">
+          <h4>Welcome to WhatsGARRF, ${escapeHtml(STATE.userName)}!</h4>
+          <p style="color:var(--muted);">
+            Students from anywhere in the world can discuss <strong>any topic</strong>—universities, faculty research, AI, engineering, careers, or science.
+            Nothing starts automatically until you choose your direction:
+          </p>
+          <div class="welcome-topic-row">
+            <input id="inlineTopicInput" type="text" placeholder="Enter your topic (e.g., IIT Delhi SHM Lab, Robotics + AI, MS in Singapore)..." />
+            <button class="chip-btn accent" id="startCustomTopicBtn">Start Discussion</button>
+            <button class="chip-btn" id="openUniFromWelcomeBtn">🌐 Pick from Top 100 Unis</button>
+          </div>
+        </div>
+      `;
+
+      document.getElementById("startCustomTopicBtn").addEventListener("click", () => {
+        const val = document.getElementById("inlineTopicInput").value.trim();
+        if (val) selectTopicAndOpen(val);
+      });
+      document.getElementById("inlineTopicInput").addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && e.target.value.trim()) {
+          selectTopicAndOpen(e.target.value.trim());
+        }
+      });
+      document.getElementById("openUniFromWelcomeBtn").addEventListener("click", () => {
+        document.getElementById("openUniBtn").click();
+      });
+    }
+
+    function appendMessage(sender, role, text, isUser = false, botCssClass = "") {
+      const welcome = document.getElementById("welcomeCard");
+      if (welcome) welcome.remove();
+
       const box = document.getElementById("messagesBox");
       const row = document.createElement("div");
       row.className = `msg-row ${isUser ? "user" : "bot"}`;
+      const bubbleClass = isUser ? "bubble" : `bubble ${botCssClass}`;
 
       row.innerHTML = `
-        <div class="bubble">
+        <div class="${bubbleClass}">
           <div class="bubble-head">
             <span class="sender-name">${escapeHtml(sender)}</span>
             <span class="sender-role">${escapeHtml(role)}</span>
@@ -879,21 +1125,40 @@
 
       STATE.history.push({
         role: isUser ? "user" : "assistant",
-        content: `${sender}: ${cleanBotText(text)}`
+        content: isUser ? cleanBotText(text) : `[${sender}]: ${cleanBotText(text)}`
       });
-      if (STATE.history.length > 14) {
-        STATE.history = STATE.history.slice(-14);
+      if (STATE.history.length > 16) {
+        STATE.history = STATE.history.slice(-16);
       }
     }
 
-    function renderQuickPrompts() {
+    function updateDynamicQuickPrompts() {
       const bar = document.getElementById("quickBar");
       bar.innerHTML = "";
-      GUIDED_PROMPTS.forEach(label => {
+
+      const t = STATE.topic || "this topic";
+      const contextualPrompts = STATE.topicSelected
+        ? [
+            `Tell me more about ${t.slice(0, 34)}`,
+            "Which GARRF virtual lab aligns best here?",
+            "What skills or papers should I study first?",
+            "Challenge my approach like a professor",
+            "Let's move to conclusion!"
+          ]
+        : INITIAL_PROMPTS;
+
+      contextualPrompts.forEach(label => {
         const btn = document.createElement("button");
         btn.className = "quick-pill";
         btn.textContent = label;
-        btn.onclick = () => handleUserTurn(label);
+        btn.onclick = () => {
+          STATE.userDrafting = false;
+          if (!STATE.topicSelected) {
+            selectTopicAndOpen(label);
+          } else {
+            handleUserTurn(label);
+          }
+        };
         bar.appendChild(btn);
       });
     }
@@ -910,7 +1175,6 @@
       return parts.join("\n");
     }
 
-    // ---------- Worker Communication ----------
     async function verifyPasscode(passcode) {
       const res = await fetch(WORKER_URL, {
         method: "POST",
@@ -928,7 +1192,8 @@
       const bot = BOTS[botKey];
       const strictRules = [
         bot.prompt,
-        `Student name: ${STATE.userName}. Current discussion topic: ${STATE.topic}.`,
+        `Student name: ${STATE.userName}. Discussion topic: ${STATE.topic || "General Open Discussion"}.`,
+        "IMPORTANT: Directly answer the student's latest question or message first with factual accuracy, then add your panel perspective. Never ignore a direct question.",
         `Background context: ${getRagContext()}`,
         "CRITICAL OUTPUT RULES: Reply ONLY with your direct spoken message in character. Never output word counts, meta-notes, self-checks, '<think>' blocks, or unclosed '**' asterisks.",
         extraInstruction
@@ -940,9 +1205,9 @@
         body: JSON.stringify({
           passcode: STATE.passcode,
           system: strictRules,
-          messages: STATE.history.slice(-8),
-          max_tokens: 220,
-          temperature: 0.75
+          messages: STATE.history.slice(-10),
+          max_tokens: 260,
+          temperature: 0.72
         })
       });
 
@@ -953,80 +1218,144 @@
       return cleanBotText(data.reply);
     }
 
-    // ---------- Guided Offline Fallback Responses ----------
-    function getGuidedFallbackReply(botKey, userText) {
-      const t = STATE.topic;
+    function getGuidedFallbackReply(botKey) {
+      const t = STATE.topic || "your chosen topic";
       if (botKey === "maa") {
-        return `Welcome ${STATE.userName}! On "${t}", let's anchor your idea around a clear real-world problem and measurable output. Which specific domain or application do you want to prioritize first?`;
+        return `Welcome ${STATE.userName}! On "${t}", let's start with what matters most to you right now—core concepts, faculty research labs, or hands-on project building?`;
       }
       if (botKey === "arjun") {
-        return `Good direction, ${STATE.userName}, but let's test feasibility: what sensor data, dataset, or validation metric will prove your "${t}" prototype works reliably outside theory?`;
+        return `Good focus, ${STATE.userName}. Looking at "${t}", what key technical skill, simulation tool, or validation metric do you plan to master first?`;
       }
       if (botKey === "prakruthi") {
-        return `You can test this immediately on GARRF.in using our 330+ free virtual engineering simulators (including Virtual AISIA Lab and Kalam Zero Lab) to build an industrial-grade portfolio piece.`;
+        return `On GARRF.in, you can explore 330+ free virtual engineering simulators (including Virtual AISIA Lab and Kalam Zero Lab) to prototype ideas and build toward industrial product work and referral letters.`;
       }
-      return `Great progress, ${STATE.userName}. Combining clear problem framing, technical validation, and a GARRF virtual lab prototype positions you strongly for research internships and referral letters.`;
+      return `Great progress, ${STATE.userName}. Combining clear fundamentals with hands-on virtual lab prototypes will make your work on "${t}" stand out.`;
     }
 
-    // ---------- Turn Orchestration ----------
     async function runBotSequence(botKeys, extraInstruction = "") {
-      if (STATE.isGenerating) return;
+      const myGen = ++STATE.turnGeneration;
       STATE.isGenerating = true;
       const typing = document.getElementById("typingIndicator");
+      const typingLabel = document.getElementById("typingLabel");
 
       try {
-        for (const key of botKeys) {
+        for (let i = 0; i < botKeys.length; i++) {
+          if (myGen !== STATE.turnGeneration) return;
+
+          let waitCycles = 0;
+          while (STATE.userDrafting && myGen === STATE.turnGeneration && waitCycles < 10) {
+            typing.classList.remove("show");
+            setTimerStatus("✍️ Paused briefly while you type...");
+            await sleep(400);
+            waitCycles++;
+          }
+          STATE.userDrafting = false;
+          if (myGen !== STATE.turnGeneration) return;
+
+          const key = botKeys[i];
           const bot = BOTS[key];
-          typing.textContent = `${bot.name} (${bot.role}) is typing...`;
+          STATE.lastBotKey = key;
+          typingLabel.textContent = `${bot.name} (${bot.role}) is typing...`;
           typing.classList.add("show");
+          setTimerStatus(`⌨️ ${bot.name} is composing a reply...`);
+
+          const startWait = Date.now();
+          let replyText = "";
 
           if (STATE.isLive) {
             try {
-              const reply = await callWorkerBot(key, extraInstruction);
-              appendMessage(bot.name, bot.role, reply, false);
+              replyText = await callWorkerBot(key, extraInstruction);
             } catch (err) {
+              typing.classList.remove("show");
               showFallbackBanner(err.message);
-              appendMessage(bot.name, bot.role, getGuidedFallbackReply(key, ""), false);
+              replyText = getGuidedFallbackReply(key);
             }
           } else {
-            await new Promise(r => setTimeout(r, 450));
-            appendMessage(bot.name, bot.role, getGuidedFallbackReply(key, ""), false);
+            replyText = getGuidedFallbackReply(key);
+          }
+
+          const elapsed = Date.now() - startWait;
+          if (elapsed < MIN_TYPING_DISPLAY_MS) {
+            await sleep(MIN_TYPING_DISPLAY_MS - elapsed);
+          }
+          if (myGen !== STATE.turnGeneration) return;
+
+          typing.classList.remove("show");
+          appendMessage(bot.name, bot.role, replyText, false, bot.cssClass);
+          updateDynamicQuickPrompts();
+
+          if (i < botKeys.length - 1) {
+            setTimerStatus(`📖 Reading pause (${Math.round(READING_PAUSE_MS / 1000)}s) before next speaker...`);
+            await sleep(READING_PAUSE_MS);
           }
         }
+        setTimerStatus("⏸ Your turn — ask a follow-up or reply anytime");
       } finally {
-        typing.classList.remove("show");
-        STATE.isGenerating = false;
+        if (myGen === STATE.turnGeneration) {
+          typing.classList.remove("show");
+          STATE.isGenerating = false;
+        }
       }
+    }
+
+    async function selectTopicAndOpen(topicText) {
+      const cleanTopic = String(topicText || "").trim();
+      if (!cleanTopic) return;
+      STATE.userDrafting = false;
+      STATE.topic = cleanTopic;
+      STATE.topicSelected = true;
+      STATE.history = [];
+      document.getElementById("messagesBox").innerHTML = "";
+      updateModeUI();
+      updateDynamicQuickPrompts();
+      appendMessage(STATE.userName, "Student", `Topic: ${cleanTopic}`, true);
+      await runBotSequence(["maa"], "Open the discussion warmly on this topic and ask one focused question.");
     }
 
     async function handleUserTurn(text) {
       const clean = String(text || "").trim();
-      if (!clean || STATE.isGenerating) return;
+      if (!clean) return;
 
+      STATE.userDrafting = false;
+      if (STATE.draftIdleTimer) clearTimeout(STATE.draftIdleTimer);
+      STATE.turnGeneration += 1;
+      STATE.isGenerating = false;
+      document.getElementById("typingIndicator").classList.remove("show");
       document.getElementById("chatInput").value = "";
-      appendMessage(STATE.userName, "Student", clean, true);
 
-      if (/conclusion|wrap up|conclude/i.test(clean)) {
-        await runBotSequence(["prakruthi", "mita"], "Deliver a crisp final synthesis and next-step action plan for the student.");
+      if (!STATE.topicSelected) {
+        STATE.topic = clean;
+        STATE.topicSelected = true;
+        updateModeUI();
+        appendMessage(STATE.userName, "Student", clean, true);
+        await runBotSequence(["maa"], "Welcome the student's topic, answer their question directly, and ask a thoughtful follow-up.");
         return;
       }
 
-      // Rotate two complementary bots per turn for crisp group discussion pacing
-      const turnCount = STATE.history.filter(m => m.role === "user").length;
-      const pair = turnCount % 2 === 1 ? ["arjun", "prakruthi"] : ["maa", "mita"];
-      await runBotSequence(pair);
+      appendMessage(STATE.userName, "Student", clean, true);
+
+      if (/conclusion|wrap up|conclude/i.test(clean)) {
+        await runBotSequence(["mita"], "Deliver a clear, structured conclusion and practical next steps for the student.");
+        return;
+      }
+
+      const userTurns = STATE.history.filter(m => m.role === "user").length;
+      const sequence = userTurns % 2 === 1 ? ["arjun", "prakruthi"] : ["maa", "mita"];
+      await runBotSequence(sequence, `Directly answer the student's latest message: "${clean}"`);
     }
 
-    async function startNewTopic(topicText) {
-      STATE.topic = topicText;
-      STATE.history = [];
-      document.getElementById("messagesBox").innerHTML = "";
-      document.getElementById("headerTopicTitle").textContent = `GD: ${STATE.topic}`;
-      updateModeUI();
-      await runBotSequence(["maa", "arjun"], "Open the discussion warmly and ask the student their specific goal.");
-    }
+    document.getElementById("chatInput").addEventListener("input", (e) => {
+      const hasText = e.target.value.trim().length > 0;
+      STATE.userDrafting = hasText;
+      if (STATE.draftIdleTimer) clearTimeout(STATE.draftIdleTimer);
+      if (hasText) {
+        setTimerStatus("✍️ Typing detected — bots holding");
+        STATE.draftIdleTimer = setTimeout(() => {
+          STATE.userDrafting = false;
+        }, 2500);
+      }
+    });
 
-    // ---------- Event Listeners ----------
     document.getElementById("enterLiveBtn").addEventListener("click", async () => {
       const nameVal = document.getElementById("studentNameInput").value.trim() || "Student";
       const passVal = document.getElementById("passcodeInput").value.trim();
@@ -1049,7 +1378,8 @@
         document.getElementById("sidebarUserName").textContent = `${STATE.userName} (You)`;
         document.getElementById("userAvatar").textContent = STATE.userName[0].toUpperCase();
         document.getElementById("gateOverlay").classList.add("hidden");
-        startNewTopic(STATE.topic);
+        updateModeUI();
+        renderWelcomePrompt();
       } catch (err) {
         STATE.failedAttempts += 1;
         if (STATE.failedAttempts >= 3) {
@@ -1060,7 +1390,7 @@
           document.getElementById("userAvatar").textContent = STATE.userName[0].toUpperCase();
           document.getElementById("gateOverlay").classList.add("hidden");
           showFallbackBanner("3 failed passcode attempts");
-          startNewTopic(STATE.topic);
+          renderWelcomePrompt();
         } else {
           errEl.textContent = `Invalid passcode (${STATE.failedAttempts}/3 attempts).`;
         }
@@ -1076,7 +1406,7 @@
       document.getElementById("userAvatar").textContent = STATE.userName[0].toUpperCase();
       document.getElementById("gateOverlay").classList.add("hidden");
       showFallbackBanner("Standard Guided Preview selected");
-      startNewTopic(STATE.topic);
+      renderWelcomePrompt();
     });
 
     document.getElementById("editNameBtn").addEventListener("click", () => {
@@ -1094,26 +1424,38 @@
     });
 
     document.getElementById("chatInput").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") handleUserTurn(e.target.value);
+      if (e.key === "Enter") {
+        e.preventDefault();
+        handleUserTurn(e.target.value);
+      }
     });
 
     document.getElementById("newTopicBtn").addEventListener("click", () => {
-      const suggestion = TOPIC_PRESETS[Math.floor(Math.random() * TOPIC_PRESETS.length)];
-      const chosen = prompt("Enter a new discussion topic:", suggestion);
+      const chosen = prompt("Enter any topic you want to discuss:", STATE.topic || "");
       if (chosen && chosen.trim()) {
-        startNewTopic(chosen.trim());
+        selectTopicAndOpen(chosen.trim());
       }
     });
 
     document.getElementById("concludeBtn").addEventListener("click", () => {
-      handleUserTurn("Let's move to conclusion and summarize our action plan.");
+      if (!STATE.topicSelected) return;
+      handleUserTurn("Let's move to conclusion and summarize our key takeaways and next steps.");
     });
 
     document.getElementById("resetBtn").addEventListener("click", () => {
-      startNewTopic(STATE.topic);
+      STATE.userDrafting = false;
+      STATE.turnGeneration += 1;
+      STATE.isGenerating = false;
+      STATE.topic = "";
+      STATE.topicSelected = false;
+      STATE.history = [];
+      document.getElementById("typingIndicator").classList.remove("show");
+      updateModeUI();
+      updateDynamicQuickPrompts();
+      renderWelcomePrompt();
+      setTimerStatus("⏸ Bots wait for you — no auto-spam");
     });
 
-    // Top-100 Universities Modal
     document.getElementById("openUniBtn").addEventListener("click", () => {
       const grid = document.getElementById("uniGrid");
       grid.innerHTML = "";
@@ -1122,13 +1464,23 @@
         : DEFAULT_UNIVERSITIES;
 
       list.forEach(u => {
+        const uniName = u.name || u.university || "University";
         const card = document.createElement("div");
         card.className = "uni-item";
         card.innerHTML = `
-          <div style="font-weight:700;margin-bottom:4px;">${escapeHtml(u.name || u.university || "University")}</div>
-          <div style="color:var(--muted);margin-bottom:6px;">${escapeHtml(u.focus || u.country || "Engineering & AI")}</div>
-          <a href="${escapeHtml(u.link || u.url || "https://garrf.in")}" target="_blank" rel="noopener">Official Admissions &amp; Program Link →</a>
+          <div>
+            <div style="font-weight:700;margin-bottom:4px;">${escapeHtml(uniName)}</div>
+            <div style="color:var(--muted);margin-bottom:6px;">${escapeHtml(u.focus || u.country || "Engineering, Science & AI")}</div>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <button class="chip-btn accent" style="padding:4px 9px;font-size:11px;">Discuss This Uni</button>
+            <a href="${escapeHtml(u.link || u.url || "https://garrf.in")}" target="_blank" rel="noopener">Admissions →</a>
+          </div>
         `;
+        card.querySelector("button").addEventListener("click", () => {
+          document.getElementById("uniModal").classList.remove("show");
+          selectTopicAndOpen(`${uniName} — Admissions, Research & Project Fit`);
+        });
         grid.appendChild(card);
       });
       document.getElementById("uniModal").classList.add("show");
@@ -1138,8 +1490,7 @@
       document.getElementById("uniModal").classList.remove("show");
     });
 
-    // Initialize quick prompt pills
-    renderQuickPrompts();
+    updateDynamicQuickPrompts();
   </script>
 </body>
 </html>
