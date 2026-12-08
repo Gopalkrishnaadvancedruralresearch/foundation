@@ -243,8 +243,10 @@
       border: 1px solid #d3dce9;
       overflow: hidden;
       transform-origin: left center;
-      min-height: 640px;
-      width: 100%;
+      min-height: 0;
+      width: auto;
+      max-width: 100%;
+      max-height: 100%;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -299,14 +301,45 @@
     }
 
     #pdf-canvas {
+      display: block !important;
+      visibility: visible !important;
+      opacity: 1 !important;
+      background: #fff;
       max-width: 100%;
+      max-height: calc(100vh - 300px);
       height: auto;
-      display: block;
+      width: auto;
+    }
+    #page-sheet { min-width: 280px; min-height: 360px; }
+
+    .book-viewport { min-height: 0; }
+    .page-sheet { transition: box-shadow .25s ease; }
+    .page-sheet.flip-next { transform-origin: left center; }
+    .page-sheet.flip-prev { transform-origin: right center; }
+    .status-banner a { text-decoration: underline; }
+    .load-hint { max-width: 880px; width: 100%; text-align: center; color: var(--muted); font-size: .78rem; margin: -8px 0 12px; }
+    @media (max-width: 780px) {
+      header { padding: 10px 14px; }
+      .header-inner { align-items: flex-start; }
+      .brand-left { gap: 10px; }
+      .brand-text p { font-size: .68rem; }
+      .flag-badge { padding: 5px; }
+      .toolbar { margin-top: 10px; padding: 10px; }
+      .doc-badge { font-size: .76rem; }
+      main { padding: 6px 8px 18px; }
+      .book-viewport { margin: 4px 0 12px; }
+      #pdf-canvas { max-height: calc(100vh - 270px); }
+      .nav-bar { gap: 8px; padding: 9px 12px; }
+      .btn-nav { padding: 9px 14px; }
+      .status-banner { flex-direction: column; align-items: flex-start; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .page-sheet.flip-next, .page-sheet.flip-prev { animation: none; }
     }
 
-    /* Illustrated Magazine Page Fallback (renders editorial plates + visuals when PDF binary is not yet fetched) */
+    /* PDF-only page viewer (original PDF pages; no reconstructed fallback) */
     #magazine-page-view {
-      display: none;
+      display: none !important;
       width: 100%;
       min-height: 650px;
       padding: 40px 48px 34px;
@@ -607,16 +640,14 @@
       </button>
       <button class="btn-tool" onclick="changeZoom(-0.15)" title="Zoom Out">➖ Zoom</button>
       <button class="btn-tool" onclick="changeZoom(0.15)" title="Zoom In">➕ Zoom</button>
-      <label class="btn-tool" for="local-pdf-input" title="Load local PDF file for full original PDF graphics">
-        📂 Load Local PDF
-      </label>
-      <input type="file" id="local-pdf-input" accept="application/pdf" style="display:none;" onchange="handleLocalFile(event)" />
     </div>
   </div>
 
+  <div class="load-hint">The original 73-page PDF loads automatically from this website folder. Turn pages with the buttons, arrow keys, or swipe left/right.</div>
+
   <!-- ================= MAIN FLIPBOOK VIEWER ================= -->
   <main>
-    <div class="status-banner" id="status-banner">
+    <div class="status-banner" id="status-banner" role="status" aria-live="polite">
       <span id="status-text"></span>
       <a href="https://drive.google.com/file/d/1pqAfb724i9WZ8zwstYkTYprdE8zcK9f9/view" target="_blank" rel="noopener" style="font-weight:700; color:#0e2240; white-space:nowrap;">
         Open Drive PDF ↗
@@ -630,10 +661,10 @@
           <div>Rendering Page...</div>
         </div>
 
-        <!-- High-resolution PDF.js single-page canvas (used whenever PDF loads) -->
+        <!-- Original PDF page displayed through PDF.js canvas -->
         <canvas id="pdf-canvas"></canvas>
 
-        <!-- Illustrated Single-Page Magazine Plate View (keeps layout, typography & visual plates crisp when PDF binary is offline) -->
+        <!-- No substitute page view: original PDF pages only -->
         <div id="magazine-page-view">
           <div class="mag-kicker-bar">
             <span>IISc Alumni Association Newsletter</span>
@@ -909,6 +940,30 @@
       }
     };
 
+    // =========================================================================
+    // 3. FLIPBOOK STATE AND ELEMENT REFERENCES
+    // The earlier file used these names without declaring them, which stopped
+    // PDF loading before the first page could be drawn.
+    // =========================================================================
+    const pageSheet = document.getElementById('page-sheet');
+    const canvas = document.getElementById('pdf-canvas');
+    const ctx = canvas.getContext('2d', { alpha: false });
+    const loader = document.getElementById('loader');
+    let pdfDoc = null;
+    let currentPage = 1;
+    let totalPages = 73;
+    let currentScale = 1;
+    let isRendering = false;
+    let useFallbackTextMode = false; // retained for compatibility; PDF-only mode never displays substitute pages
+
+    function getFitScale(page) {
+      const maxWidth = Math.max(280, Math.min(880, window.innerWidth - 34));
+      const reservedHeight = window.innerWidth <= 780 ? 270 : 320;
+      const maxHeight = Math.max(360, window.innerHeight - reservedHeight);
+      const fit = Math.min(maxWidth / page.width, maxHeight / page.height);
+      return fit * currentScale;
+    }
+
     function triggerFlipAnimation(direction) {
       pageSheet.classList.remove('flip-next', 'flip-prev');
       void pageSheet.offsetWidth;
@@ -933,35 +988,11 @@
         triggerFlipAnimation(direction);
       }
 
-      if (useFallbackTextMode || !pdfDoc) {
+      if (!pdfDoc) {
         loader.style.display = 'none';
-        canvas.style.display = 'none';
-        const magView = document.getElementById('magazine-page-view');
-        magView.style.display = 'flex';
-        document.getElementById('mag-top-page').textContent = `Page ${currentPage} of ${totalPages}`;
-        document.getElementById('mag-bottom-page').textContent = `${currentPage} / ${totalPages}`;
-
-        const plate = PAGE_PLATES[currentPage];
-        const grid = document.getElementById('mag-grid');
-        const visBox = document.getElementById('mag-visual-box');
-
-        if (plate) {
-          grid.classList.remove('single-col');
-          visBox.style.display = 'block';
-          document.getElementById('mag-title').textContent = plate.title;
-          document.getElementById('mag-byline').textContent = plate.byline;
-          document.getElementById('mag-copy').innerHTML = plate.copy;
-          document.getElementById('mag-illustration').innerHTML = plate.art;
-          document.getElementById('mag-caption').innerHTML = plate.caption;
-        } else {
-          grid.classList.remove('single-col');
-          visBox.style.display = 'block';
-          document.getElementById('mag-title').textContent = `Vibrations — Page ${currentPage}`;
-          document.getElementById('mag-byline').textContent = `From Ideas to Impact: The Entrepreneurial Spirit of IISc (Nov 2026)`;
-          document.getElementById('mag-copy').innerHTML = `<p>Viewing single page <strong>${currentPage} of ${totalPages}</strong>. To inspect every original photograph, chart, and layout graphic on Page ${currentPage} directly inside this flipbook, click <strong>"📂 Load Local PDF"</strong> above and select your downloaded PDF file (or keep <code>iisue1.pdf</code> alongside this HTML file).</p>`;
-          document.getElementById('mag-illustration').innerHTML = currentPage >= 19 && currentPage <= 20 ? ART_GARRF_RURAL : ART_LAB_TO_FIELD;
-          document.getElementById('mag-caption').innerHTML = `Single-page view (${currentPage}/${totalPages}) — use Previous/Next to flip pages.`;
-        }
+        const banner = document.getElementById('status-banner');
+        banner.style.display = 'flex';
+        document.getElementById('status-text').textContent = 'The original PDF is loading automatically from this website folder.';
         return;
       }
 
@@ -969,16 +1000,20 @@
       loader.style.display = 'flex';
       document.getElementById('magazine-page-view').style.display = 'none';
       canvas.style.display = 'block';
+      canvas.style.visibility = 'visible';
 
       try {
         const page = await pdfDoc.getPage(currentPage);
-        const viewport = page.getViewport({ scale: currentScale });
-        const outputScale = window.devicePixelRatio || 1;
+        const fitScale = getFitScale(page);
+        const viewport = page.getViewport({ scale: fitScale });
+        const outputScale = Math.min(window.devicePixelRatio || 1, 2);
 
         canvas.width = Math.floor(viewport.width * outputScale);
         canvas.height = Math.floor(viewport.height * outputScale);
         canvas.style.width = Math.floor(viewport.width) + 'px';
         canvas.style.height = Math.floor(viewport.height) + 'px';
+        pageSheet.style.width = Math.floor(viewport.width) + 'px';
+        pageSheet.style.height = Math.floor(viewport.height) + 'px';
 
         const transform = outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : null;
         await page.render({
@@ -988,6 +1023,9 @@
         }).promise;
       } catch (err) {
         console.error('Error rendering PDF page:', err);
+        const banner = document.getElementById('status-banner');
+        banner.style.display = 'flex';
+        document.getElementById('status-text').textContent = 'This page could not be displayed. Please check the browser console and the original PDF file.';
       } finally {
         loader.style.display = 'none';
         isRendering = false;
@@ -1018,30 +1056,22 @@
 
     function changeZoom(delta) {
       currentScale = Math.max(0.7, Math.min(2.4, currentScale + delta));
-      if (!useFallbackTextMode && pdfDoc) {
+      if (pdfDoc) {
         renderPage(currentPage, null);
       }
     }
 
-    function handleLocalFile(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = async function () {
-        const typedarray = new Uint8Array(this.result);
-        await loadPdfFromSource({ data: typedarray });
-      };
-      reader.readAsArrayBuffer(file);
-    }
-
     async function loadPdfFromSource(source) {
       loader.style.display = 'flex';
+      if (!window.pdfjsLib) throw new Error('PDF.js library did not load. Check your internet connection.');
       const loadingTask = pdfjsLib.getDocument(source);
-      pdfDoc = await loadingTask.promise;
+      const loadedDoc = await loadingTask.promise;
+      pdfDoc = loadedDoc;
       totalPages = pdfDoc.numPages;
       useFallbackTextMode = false;
-      document.getElementById('status-banner').style.display = 'none';
       currentPage = 1;
+      updateControls();
+      document.getElementById('status-banner').style.display = 'none';
       await renderPage(1, null);
     }
 
@@ -1059,24 +1089,54 @@
 
     const DRIVE_FILE_ID = '1pqAfb724i9WZ8zwstYkTYprdE8zcK9f9';
     const DRIVE_DIRECT_URL = `https://drive.google.com/uc?export=download&id=${DRIVE_FILE_ID}`;
-    const LOCAL_DEFAULT_FILENAME = 'iisue1.pdf';
+    // Keep this exact name beside the HTML file: issue1.pdf
+    const LOCAL_DEFAULT_FILENAME = 'issue1.pdf';
 
     (async function initFlipbook() {
+      const banner = document.getElementById('status-banner');
+      const statusText = document.getElementById('status-text');
+      const pdfUrl = new URL('issue1.pdf', document.baseURI).href;
+
+      if (window.location.protocol === 'file:') {
+        loader.style.display = 'none';
+        banner.style.display = 'flex';
+        statusText.textContent = 'Please open this flipbook from your website. It automatically reads issue1.pdf from the same website folder; visitor uploads are disabled.';
+        return;
+      }
+
+      loader.style.display = 'flex';
+      statusText.textContent = 'Loading the original 73-page PDF…';
+      banner.style.display = 'flex';
       try {
-        await loadPdfFromSource(encodeURI(LOCAL_DEFAULT_FILENAME));
-      } catch (e1) {
-        try {
-          await loadPdfFromSource(DRIVE_DIRECT_URL);
-        } catch (e2) {
-          useFallbackTextMode = true;
-          const banner = document.getElementById('status-banner');
-          banner.style.display = 'flex';
-          document.getElementById('status-text').innerHTML =
-            'Showing illustrated single-page view because Google Drive blocks direct browser streaming. Click <strong>"📂 Load Local PDF"</strong> above (or place the PDF next to this HTML file on your server) to render every original PDF photo and page.';
-          renderPage(1, null);
-        }
+        await loadPdfFromSource({ url: pdfUrl, withCredentials: false });
+        banner.style.display = 'none';
+        // Force a clean first-page paint after PDF metadata and canvas dimensions settle.
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        await renderPage(1, null);
+      } catch (err) {
+        console.error('Automatic same-folder PDF load failed:', err);
+        loader.style.display = 'none';
+        banner.style.display = 'flex';
+        statusText.textContent = 'Could not load the original PDF automatically. Confirm that issue1.pdf (exact spelling) is in the same website folder as this HTML file, and that the server allows PDF access.';
       }
     })();
+
+    // Re-fit the current page when the browser window changes size.
+    let resizeTimer = null;
+    window.addEventListener('resize', () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        if (pdfDoc && !isRendering) renderPage(currentPage, null);
+      }, 160);
+    });
+
+    // Touch swipe navigation for phones and tablets.
+    let touchStartX = 0;
+    pageSheet.addEventListener('touchstart', e => { touchStartX = e.changedTouches[0].clientX; }, {passive:true});
+    pageSheet.addEventListener('touchend', e => {
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      if (Math.abs(dx) > 55) dx < 0 ? nextPage() : prevPage();
+    }, {passive:true});
   </script>
 </body>
 </html>
