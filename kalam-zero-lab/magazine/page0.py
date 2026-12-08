@@ -109,7 +109,7 @@ def generate_cover_page():
 
   # Fetch live GARRF logo[cite: 4]
   logo_drawn = False
-  logo_url = 'https://garrf.in/kalam-zero-lab/logo.jpeg'
+  logo_url = 'https://garrf.in/kalam-zero-lab/assets/logo.jpeg'
   try:
     req = urllib.request.Request(
         logo_url, headers={'User-Agent': 'Mozilla/5.0'}

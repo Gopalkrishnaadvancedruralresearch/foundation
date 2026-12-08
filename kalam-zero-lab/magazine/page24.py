@@ -81,7 +81,7 @@ def generate_magazine_page_24():
     # Live Logo Fetch
     logo_drawn = False
     try:
-        img_logo = fetch_image_safely("https://garrf.in/kalam-zero-lab/logo.jpeg")
+        img_logo = fetch_image_safely("https://garrf.in/kalam-zero-lab/assets/logo.jpeg")
         ax.imshow(img_logo, extent=[5.5, 13.5, 127.8, 137.4], zorder=4)
         logo_drawn = True
     except Exception:
@@ -213,7 +213,7 @@ def generate_magazine_page_24():
         "• Transistor Twin: Planar vs FinFET vs GAA",
         "• Level 5: Photonic ICs & Superconducting Qubits",
         "• Core Fab: Full-wafer implant, etch & CMP",
-        "Link: https://garrf.in/kalam-zero-lab/semic.html"
+        "Link: https://garrf.in/kalam-zero-lab/semiconductors-physics/semic.html"
     ]
     y_sm = 83.5
     for line in semi_lines:

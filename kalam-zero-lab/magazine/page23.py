@@ -81,7 +81,7 @@ def generate_magazine_page_23():
     # Live Logo Fetch with safe fallback
     logo_drawn = False
     try:
-        img_logo = fetch_image_safely("https://garrf.in/kalam-zero-lab/logo.jpeg")
+        img_logo = fetch_image_safely("https://garrf.in/kalam-zero-lab/assets/logo.jpeg")
         ax.imshow(img_logo, extent=[5.5, 13.5, 127.8, 137.4], zorder=4)
         logo_drawn = True
     except Exception:
@@ -208,7 +208,7 @@ def generate_magazine_page_23():
 
     kalam_drawn = False
     try:
-        k_img = fetch_image_safely("https://garrf.in/kalam-zero-lab/kalam_garrf.jpg")
+        k_img = fetch_image_safely("https://garrf.in/kalam-zero-lab/assets/kalam_garrf.jpg")
         ax.imshow(k_img, extent=[63.0, 93.0, 56.5, 98.0], aspect='auto', zorder=4)
         kalam_drawn = True
     except Exception:
