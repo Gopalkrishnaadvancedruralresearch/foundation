@@ -19,6 +19,11 @@
     explicitConsent: false,
     connectionVerified: false,
     localStatus: null,
+    deploymentInfo: null,
+    backendUrl: "",
+    localCompanionUrl: "http://127.0.0.1:8000",
+    hostedAppUrl: "https://garrf.in",
+    backendStatus: window.location.protocol === "file:" ? "direct_file" : "checking",
     uploadedDocs: new Map(), // filename -> { doc_id, file_type, title }
     activeDocId: null,
     activeLesson: null,
@@ -26,6 +31,52 @@
   };
 
   const g = (id) => document.getElementById(id);
+
+  function apiUrl(path) {
+    const base = (NG.backendUrl || "").trim().replace(/\/+$/, "");
+    return base ? `${base}${path}` : path;
+  }
+
+  function apiFetch(path, options = {}) {
+    if (window.location.protocol === "file:" && !NG.backendUrl) {
+      return Promise.reject(
+        new Error("Direct file:// mode: Basic PDF Reader works offline, open hosted app or local server for AI Teaching.")
+      );
+    }
+    return fetch(apiUrl(path), options);
+  }
+  window.ngApiFetch = apiFetch;
+
+  async function loadDeploymentConfig() {
+    const inlineCfg = window.ANNA_GARRF_CONFIG || {};
+    if (inlineCfg.backendUrl) NG.backendUrl = String(inlineCfg.backendUrl).trim();
+    if (inlineCfg.localCompanionUrl) NG.localCompanionUrl = String(inlineCfg.localCompanionUrl).trim();
+    if (inlineCfg.hostedAppUrl) NG.hostedAppUrl = String(inlineCfg.hostedAppUrl).trim();
+
+    if (window.location.protocol !== "file:") {
+      try {
+        const res = await fetch("config.json", { cache: "no-store" });
+        if (res.ok) {
+          const cfg = await res.json();
+          if (cfg.backendUrl) NG.backendUrl = String(cfg.backendUrl).trim();
+          if (cfg.localCompanionUrl) NG.localCompanionUrl = String(cfg.localCompanionUrl).trim();
+          if (cfg.hostedAppUrl) NG.hostedAppUrl = String(cfg.hostedAppUrl).trim();
+        }
+      } catch {}
+    }
+
+    try {
+      const diRes = await apiFetch("/api/deployment-info");
+      if (diRes.ok) {
+        NG.deploymentInfo = await diRes.json();
+        NG.backendStatus = "connected";
+      } else {
+        NG.backendStatus = "offline";
+      }
+    } catch {
+      if (NG.backendStatus !== "direct_file") NG.backendStatus = "offline";
+    }
+  }
 
   function buildProviderConfig() {
     if (NG.mode === "garrf_anna_ai") {
@@ -112,14 +163,34 @@
   }
 
   async function refreshLocalStatus() {
+    if (NG.backendStatus === "direct_file") {
+      NG.localStatus = null;
+      const box = g("ngLocalStatusBox");
+      if (box) {
+        box.innerHTML = `<span style="color:#f59e0b;font-weight:700">⚠ Direct HTML Access Detected</span><br><span style="color:#cbd5e1">Basic PDF Reading works offline in this file. For Anna GARRF 9B or AI Teaching, launch the local server or visit <a href="${NG.hostedAppUrl}" target="_blank" rel="noopener" style="color:#93c5fd">${NG.hostedAppUrl}</a>.</span>`;
+      }
+      updateBadges();
+      return;
+    }
     try {
-      const res = await fetch("/api/garrf-anna/status");
+      const targetUrl =
+        NG.deploymentInfo && NG.deploymentInfo.cloud_hosted
+          ? `${NG.localCompanionUrl.replace(/\/+$/, "")}/api/garrf-anna/status`
+          : apiUrl("/api/garrf-anna/status");
+      const res = await fetch(targetUrl);
       if (res.ok) {
         NG.localStatus = await res.json();
         renderLocalStatusBox();
         updateBadges();
       }
-    } catch {}
+    } catch {
+      if (NG.deploymentInfo && NG.deploymentInfo.cloud_hosted) {
+        const box = g("ngLocalStatusBox");
+        if (box) {
+          box.innerHTML = `<span style="color:#f59e0b;font-weight:700">⚠ Local Engine Companion Not Reachable</span><br><span style="color:#cbd5e1">On hosted mode, Anna GARRF 9B requires the institutional local inference engine running at <code>${NG.localCompanionUrl}</code>, or switch to <b>Online API</b>.</span>`;
+        }
+      }
+    }
   }
 
   function syncDialogFromState() {
@@ -172,7 +243,7 @@
     out.textContent = "Testing connection…";
     out.style.color = "#93c5fd";
     try {
-      const res = await fetch("/api/providers/test", {
+      const res = await apiFetch("/api/providers/test", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(buildProviderConfig()),
@@ -286,12 +357,17 @@
     fd.append("file", file);
     fd.append("session_id", SESSION_ID);
     try {
-      const res = await fetch("/api/documents/upload", { method: "POST", body: fd });
+      const res = await apiFetch("/api/documents/upload", { method: "POST", body: fd });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         if (badge) {
-          badge.textContent = `Upload error: ${err.detail || file.name}`;
-          badge.style.color = "#ef4444";
+          if (res.status >= 500) {
+            badge.textContent = `AI backend unavailable (HTTP ${res.status}) — 📖 Read PDF works offline`;
+            badge.style.color = "#f59e0b";
+          } else {
+            badge.textContent = `Upload error: ${err.detail || file.name}`;
+            badge.style.color = "#ef4444";
+          }
         }
         return null;
       }
@@ -315,10 +391,13 @@
         enableLessonButtons(true);
         return data.document;
       }
-    } catch {
+    } catch (err) {
       if (badge) {
-        badge.textContent = `Could not reach backend for ${file.name}`;
-        badge.style.color = "#ef4444";
+        badge.textContent =
+          NG.backendStatus === "direct_file"
+            ? "Browser PDF Reader Ready (AI backend requires hosted/local server)"
+            : `AI backend unavailable — Basic PDF Reader (📖 Read PDF) still works offline`;
+        badge.style.color = "#f59e0b";
       }
     }
     return null;
@@ -355,7 +434,7 @@
     if (statusBadge) statusBadge.textContent = "Generating structured AI lesson plan…";
 
     const cfg = hasConfiguredAI() ? buildProviderConfig() : null;
-    const res = await fetch("/api/lessons/generate", {
+    const res = await apiFetch("/api/lessons/generate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -384,8 +463,15 @@
 
   async function startIntelligentTeaching() {
     try {
+      if (typeof window.stopSpeech === "function") window.stopSpeech();
       if (!NG.activeDocId) {
-        if (typeof window.toast === "function") window.toast("Please upload a PDF or PPTX first.");
+        if (typeof window.toast === "function") {
+          window.toast(
+            NG.backendStatus === "offline" || NG.backendStatus === "direct_file"
+              ? "AI Teaching requires the hosted/local backend. Use 📖 Read PDF for offline reading."
+              : "Please upload a PDF or PPTX first."
+          );
+        }
         return;
       }
       if (typeof window.primeSpeech === "function") window.primeSpeech();
@@ -395,7 +481,7 @@
         window.AnnaTeachingController.openClassroomAndStart(true);
       }
     } catch (err) {
-      if (typeof window.toast === "function") window.toast("Start Teaching error: " + err.message, 4500);
+      if (typeof window.toast === "function") window.toast("AI Teaching error: " + err.message, 4500);
     }
   }
 
@@ -407,7 +493,7 @@
       }
       const theme = themeOverride || g("ngPptxThemeSel")?.value || NG.selectedTheme || "garrf_institutional";
       const lesson = await generateLessonIfNeeded({ theme });
-      const res = await fetch("/api/export/pptx", {
+      const res = await apiFetch("/api/export/pptx", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -646,7 +732,7 @@
             window.OC && Array.isArray(window.OC.slides) && window.OC.slides[window.OC.idx]
               ? window.OC.slides[window.OC.idx].page || window.OC.idx + 1
               : (window.S && window.S.page) || null;
-          const qaRes = await fetch("/api/qa/ask", {
+          const qaRes = await apiFetch("/api/qa/ask", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -697,7 +783,11 @@
           msg.image_mime_type = mime;
         }
 
-        const chatRes = await fetch("/api/chat", {
+        const chatTarget =
+          cfg.mode === "garrf_anna_ai" && NG.deploymentInfo && NG.deploymentInfo.cloud_hosted
+            ? `${NG.localCompanionUrl.replace(/\/+$/, "")}/api/chat`
+            : apiUrl("/api/chat");
+        const chatRes = await fetch(chatTarget, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -721,12 +811,15 @@
   window.AnnaNextGenBridge = {
     getSessionId: () => SESSION_ID,
     getState: () => NG,
+    apiUrl,
+    apiFetch,
     generateLessonIfNeeded,
     startIntelligentTeaching,
     downloadEditablePptx,
   };
 
-  window.addEventListener("DOMContentLoaded", () => {
+  window.addEventListener("DOMContentLoaded", async () => {
+    await loadDeploymentConfig();
     wireSettingsDialog();
     hookFileUploads();
     wireClassroomAndExportButtons();

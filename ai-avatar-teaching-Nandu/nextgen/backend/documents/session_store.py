@@ -2,8 +2,10 @@
 
 import re
 import threading
+import time
 from dataclasses import dataclass, field
 
+from ..config import settings
 from ..schemas.documents import DocumentChunk, DocumentIR
 
 
@@ -16,21 +18,37 @@ def sanitize_session_id(session_id: str) -> str:
 class SessionWorkspace:
     documents: dict[str, DocumentIR] = field(default_factory=dict)
     chunks: list[DocumentChunk] = field(default_factory=list)
+    last_accessed: float = field(default_factory=time.time)
 
 
 class SessionDocumentStore:
-    """Keeps uploaded documents and retrieval chunks isolated per user session."""
+    """Keeps uploaded documents and retrieval chunks isolated per user session with TTL eviction."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._sessions: dict[str, SessionWorkspace] = {}
 
+    def _evict_expired_locked(self) -> None:
+        ttl = max(60, int(settings.session_ttl_seconds))
+        cutoff = time.time() - ttl
+        stale = [sid for sid, ws in self._sessions.items() if ws.last_accessed < cutoff]
+        for sid in stale:
+            self._sessions.pop(sid, None)
+
+    def cleanup_expired(self) -> int:
+        with self._lock:
+            before = len(self._sessions)
+            self._evict_expired_locked()
+            return before - len(self._sessions)
+
     def add_document(self, session_id: str, doc: DocumentIR, chunks: list[DocumentChunk]) -> None:
         sid = sanitize_session_id(session_id)
         with self._lock:
+            self._evict_expired_locked()
             ws = self._sessions.setdefault(sid, SessionWorkspace())
             ws.documents[doc.doc_id] = doc
             ws.chunks.extend(chunks)
+            ws.last_accessed = time.time()
 
     def list_documents(self, session_id: str) -> list[DocumentIR]:
         sid = sanitize_session_id(session_id)

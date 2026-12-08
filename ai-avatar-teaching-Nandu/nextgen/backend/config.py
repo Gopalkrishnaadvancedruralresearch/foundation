@@ -1,6 +1,8 @@
 """Application settings, hardware-aware model profiles, and capability inference."""
 
+import ipaddress
 from pathlib import Path
+from urllib.parse import urlparse
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,6 +15,11 @@ ASSETS_DIR = NANDU_DIR / "assets"
 class Settings(BaseSettings):
     app_host: str = "127.0.0.1"
     app_port: int = 8000
+    deployment_profile: str = "local_offline"  # "local_offline" | "cloud_hosted"
+    cors_allow_origins: str = "http://127.0.0.1:8000,http://localhost:8000,https://garrf.in,https://www.garrf.in"
+    rate_limit_rpm: int = 120
+    session_ttl_seconds: int = 3600
+    backend_access_token: str = ""
     ollama_base_url: str = "http://127.0.0.1:11434"
     llamacpp_base_url: str = "http://127.0.0.1:8080/v1"
     campus_base_url: str = ""
@@ -20,11 +27,42 @@ class Settings(BaseSettings):
     request_timeout_seconds: float = 60.0
     max_campus_concurrency: int = 4
 
+    @property
+    def cors_allow_origins_list(self) -> list[str]:
+        return [o.strip().rstrip("/") for o in self.cors_allow_origins.split(",") if o.strip() and o.strip() != "*"]
+
+    @property
+    def is_cloud_hosted(self) -> bool:
+        return self.deployment_profile.strip().lower() == "cloud_hosted"
+
     model_config = SettingsConfigDict(
         env_file=str(NEXTGEN_DIR / ".env"),
         env_file_encoding="utf-8",
         extra="ignore",
     )
+
+
+def validate_external_base_url(url: str, is_cloud: bool = False) -> tuple[bool, str]:
+    """Validate custom provider base URL and block private/metadata targets in cloud-hosted mode."""
+    try:
+        parsed = urlparse((url or "").strip())
+    except ValueError:
+        return False, "Malformed API base URL."
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        return False, "API base URL must use http:// or https:// with a valid hostname."
+    if is_cloud:
+        if parsed.scheme != "https":
+            return False, "Hosted mode requires HTTPS for custom external AI endpoints."
+        host = parsed.hostname.lower()
+        if host in ("localhost", "localhost.localdomain", "metadata.google.internal"):
+            return False, "Private or loopback hosts cannot be targeted from cloud deployment."
+        try:
+            ip = ipaddress.ip_address(host)
+            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+                return False, "Private, loopback, or link-local IP addresses are blocked in cloud deployment."
+        except ValueError:
+            pass
+    return True, ""
 
 
 settings = Settings()

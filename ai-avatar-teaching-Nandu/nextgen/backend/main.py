@@ -1,10 +1,12 @@
 """FastAPI backend serving the two-mode AI provider layer, Document Intelligence & RAG, and preserved Prof. GARRF-Anna classroom UI."""
 
 import asyncio
+from collections import defaultdict, deque
 import importlib.util
 import time
 import uuid
-from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -59,6 +61,51 @@ app = FastAPI(
     description="Preserved Anna GARRF AI Classroom + Two-Mode AI (Anna GARRF 9B / Online API) + Document Intelligence, PPTX Generation, Voice Teaching & Live Pointer",
 )
 
+_rate_buckets: dict[str, deque[float]] = defaultdict(deque)
+
+
+@app.middleware("http")
+async def security_and_rate_limit_middleware(request: Request, call_next):
+    path = request.url.path
+    # Enforce optional staging/hosted Bearer token on /api/* (excluding health/deployment metadata)
+    expected_token = settings.backend_access_token.strip()
+    if (
+        expected_token
+        and path.startswith("/api/")
+        and path not in ("/api/health", "/api/deployment-info")
+        and request.method != "OPTIONS"
+    ):
+        auth = request.headers.get("Authorization", "")
+        if auth != f"Bearer {expected_token}":
+            return JSONResponse(status_code=401, content={"detail": "Valid backend access token required."})
+
+    # Per-IP sliding-window rate limit for /api/* routes
+    if path.startswith("/api/") and request.method != "OPTIONS" and settings.rate_limit_rpm > 0:
+        client_ip = (request.headers.get("CF-Connecting-IP") or (request.client.host if request.client else "local")).split(",")[0].strip()
+        now = time.monotonic()
+        bucket = _rate_buckets[client_ip]
+        cutoff = now - 60.0
+        while bucket and bucket[0] < cutoff:
+            bucket.popleft()
+        if len(bucket) >= settings.rate_limit_rpm:
+            return JSONResponse(status_code=429, content={"detail": "Too many requests. Please slow down and retry shortly."})
+        bucket.append(now)
+
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    return response
+
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_allow_origins_list,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization"],
+)
+
 
 @app.exception_handler(ProviderError)
 async def provider_error_handler(_, exc: ProviderError) -> JSONResponse:
@@ -78,6 +125,18 @@ async def health() -> HealthResponse:
         milestone="6",
         local_profile=GARRF_ANNA_9B_PROFILE.model_profile_name,
     )
+
+
+@app.get("/api/deployment-info")
+async def deployment_info() -> dict:
+    """Report real runtime hosting profile, upload limits, and local inference capability."""
+    return {
+        "deployment_profile": "cloud_hosted" if settings.is_cloud_hosted else "local_offline",
+        "cloud_hosted": settings.is_cloud_hosted,
+        "garrf_anna_local_supported": not settings.is_cloud_hosted,
+        "max_upload_mb": MAX_UPLOAD_BYTES // (1024 * 1024),
+        "auth_required": bool(settings.backend_access_token.strip()),
+    }
 
 
 @app.get("/api/profiles")

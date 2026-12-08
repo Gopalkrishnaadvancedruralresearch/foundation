@@ -6,7 +6,7 @@ import time
 from typing import Any, AsyncIterator
 import httpx
 
-from ..config import settings
+from ..config import settings, validate_external_base_url
 from ..schemas.ai import (
     ChatMessage,
     ModelInfo,
@@ -36,6 +36,9 @@ class OpenAICompatibleProvider(AIProvider):
                 status_code=400,
                 code="missing_base_url",
             )
+        ok, err_msg = validate_external_base_url(base, is_cloud=settings.is_cloud_hosted)
+        if not ok:
+            raise ProviderError(err_msg, status_code=400, code="unsafe_base_url")
         if not base.endswith("/v1") and self.config.provider == "campus_ollama":
             base = f"{base}/v1"
         return base

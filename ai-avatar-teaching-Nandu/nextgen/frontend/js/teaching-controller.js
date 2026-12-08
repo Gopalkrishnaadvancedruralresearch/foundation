@@ -172,7 +172,7 @@
 
       try {
         const speed = Number(document.getElementById("rate")?.value || 1.0);
-        const res = await fetch("/api/teaching/prepare-narration", {
+        const res = await (window.ngApiFetch || fetch)("/api/teaching/prepare-narration", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -451,7 +451,7 @@
     async _persistCheckpoint(status) {
       if (!this.lesson || !this.sessionId) return;
       try {
-        await fetch(`/api/sessions/${encodeURIComponent(this.sessionId)}/playback`, {
+        await (window.ngApiFetch || fetch)(`/api/sessions/${encodeURIComponent(this.sessionId)}/playback`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -557,7 +557,7 @@
       this.applyAvatarPose("listen", false, null);
 
       try {
-        await fetch(`/api/sessions/${encodeURIComponent(this.sessionId)}/playback/interrupt`, {
+        await (window.ngApiFetch || fetch)(`/api/sessions/${encodeURIComponent(this.sessionId)}/playback/interrupt`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -593,7 +593,7 @@
 
       if (!answerText) {
         try {
-          const qaRes = await fetch("/api/qa/ask", {
+          const qaRes = await (window.ngApiFetch || fetch)("/api/qa/ask", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -644,7 +644,7 @@
 
       if (this.lesson && this.sessionId) {
         try {
-          const r = await fetch(`/api/sessions/${encodeURIComponent(this.sessionId)}/playback/resume`, {
+          const r = await (window.ngApiFetch || fetch)(`/api/sessions/${encodeURIComponent(this.sessionId)}/playback/resume`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ lesson_id: this.lesson.lesson_id }),
