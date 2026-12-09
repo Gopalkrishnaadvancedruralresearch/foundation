@@ -1308,7 +1308,7 @@
 <div class="modal-overlay" id="userLoginModal">
   <div class="modal-card">
     <h3>🔐 Choose Your Intelligence Mode</h3>
-    <div class="garrf-origin-note"><strong>🇮🇳 Made in India · GARRF origin is permanent.</strong><br>Both GARRF Intel and Client Own Intel retain Gopalkrishna Advanced Rural Research Foundation (GARRF), the Charan Das origin, developer attribution and copyright notice. Client mode changes the intelligence provider; it does not remove GARRF identity.<br><strong>Development build:</strong> login connects to the separate secure Worker when its URL is supplied. Do not use the existing legacy Worker here.</div>
+    <div class="garrf-origin-note"><strong>🇮🇳 Made in India · GARRF origin is permanent.</strong><br>Both GARRF Intel and Client Own Intel retain Gopalkrishna Advanced Rural Research Foundation (GARRF), the Charan Das origin, developer attribution and copyright notice. Client mode changes the intelligence provider; it does not remove GARRF identity.<br><strong>Secure sign-in:</strong> Founder authentication is connected to the GARRF secure Worker automatically. You only need your Founder passcode. The legacy Worker is not used.</div>
     <p><strong>GARRF Intel:</strong> Uses GARRF's private Buddy RAG plus the shared offline fallback RAG.</p>
     <p><strong>Client Own Intel:</strong> Uses your own Worker/backend endpoint and the shared offline fallback RAG. GARRF's private Buddy RAG is not loaded in this mode. GARRF origin and copyright attribution remain present in every copy.</p>
 
@@ -1319,16 +1319,14 @@
         <option value="client">Login with Client Own Intel</option>
       </select>
     </div>
-    <div class="form-group" id="secureAuthEndpointGroup">
-      <label>GARRF Secure Authentication Worker URL</label>
-      <input type="url" id="secureAuthWorkerEndpoint" placeholder="https://charandas-secure.annamdas-ntu.workers.dev" autocomplete="url" />
-      <p class="notice-box">Use the new secure Worker only: <strong>https://charandas-secure.annamdas-ntu.workers.dev</strong>. Do not use the original legacy Worker. The secure Worker uses an HttpOnly, Secure, Partitioned cookie for supported browsers.</p>
+    <div class="form-group" id="secureAuthEndpointGroup" style="display:none;" aria-hidden="true">
+      <input type="hidden" id="secureAuthWorkerEndpoint" value="https://charandas-secure.annamdas-ntu.workers.dev" />
     </div>
     <div class="form-group">
       <label><input type="checkbox" id="rememberThisDevice" /> Remember this private device (7-day inactivity / 30-day maximum)</label>
       <p class="notice-box">Leave unchecked on shared/public devices (30-minute inactivity / 12-hour maximum). The session cookie is HttpOnly and cannot be read by page JavaScript.</p>
     </div>
-    <div class="form-group">
+    <div class="form-group" id="founderIdentityGroup" style="display:none;" aria-hidden="true">
       <label id="loginUsernameLabel">Founder identity</label>
       <input type="text" id="loginUsernameInput" autocomplete="username" value="Dr Venu Gopal Madhav Annamdas" readonly />
     </div>
@@ -1418,7 +1416,8 @@
   // Authentication is held in a Secure, HttpOnly cookie; JavaScript never receives a session token.
   let secureSessionToken = "";
   let secureSessionRole = "";
-  let secureAuthBaseUrl = "";
+  const SECURE_AUTH_WORKER_BASE = "https://charandas-secure.annamdas-ntu.workers.dev";
+  let secureAuthBaseUrl = SECURE_AUTH_WORKER_BASE;
   const garrfRagEntryIds = new Set();
   const _resolveDefaultEndpoint = () => _externalWorkerEndpoint || "";
 
@@ -2049,7 +2048,7 @@
     document.getElementById("loginGoogleEmailInput").value = userProfile.googleEmail || "";
     document.getElementById("loginMotherTongueInput").value = userProfile.motherTongue || "Telugu";
     document.getElementById("intelligenceModeSelect").value = userProfile.intelligenceMode || intelligenceMode || "garrf";
-    document.getElementById("secureAuthWorkerEndpoint").value = secureAuthBaseUrl || "https://charandas-secure.annamdas-ntu.workers.dev";
+    secureAuthBaseUrl = SECURE_AUTH_WORKER_BASE;
     document.getElementById("loginUsernameInput").value = "";
     document.getElementById("loginPasswordInput").value = "";
     document.getElementById("clientWorkerEndpoint").value = userProfile.clientWorkerUrl || sessionSecrets.clientWorkerUrl || "";
@@ -2062,7 +2061,8 @@
   function toggleIntelligenceLoginFields() {
     const mode = document.getElementById("intelligenceModeSelect").value;
     const founderMode = mode === "garrf";
-    document.getElementById("secureAuthEndpointGroup").style.display = "block";
+    document.getElementById("secureAuthEndpointGroup").style.display = "none";
+    document.getElementById("founderIdentityGroup").style.display = founderMode ? "none" : "block";
     document.getElementById("clientEndpointLoginGroup").style.display = founderMode ? "none" : "block";
     const identity = document.getElementById("loginUsernameInput");
     const identityLabel = document.getElementById("loginUsernameLabel");
@@ -2080,14 +2080,10 @@
   async function submitUserLogin(connectDriveNow = true) {
     const status = document.getElementById("loginStatusNotice");
     const mode = document.getElementById("intelligenceModeSelect").value;
-    const authBase = document.getElementById("secureAuthWorkerEndpoint").value.trim().replace(/\/+$/, "");
+    const authBase = SECURE_AUTH_WORKER_BASE;
     const username = document.getElementById("loginUsernameInput").value.trim();
     const password = document.getElementById("loginPasswordInput").value;
     const clientEndpoint = document.getElementById("clientWorkerEndpoint").value.trim();
-    if (!/^https:\/\//i.test(authBase)) {
-      status.textContent = "Enter the HTTPS URL of the NEW charandas-secure Worker. The existing legacy Worker must not be used.";
-      return;
-    }
     if ((!username && mode === "client") || !password) { status.textContent = mode === "garrf" ? "Enter the Founder passcode." : "Enter your customer username and password."; return; }
     if (mode === "client" && !/^https:\/\//i.test(clientEndpoint)) {
       status.textContent = "Client Own Intel requires the client's own HTTPS Worker/backend URL.";
@@ -2155,7 +2151,7 @@
   }
 
   async function logoutCompanion() {
-    const base = secureAuthBaseUrl || (() => { try { return localStorage.getItem("charandas_secure_auth_base") || ""; } catch (e) { return ""; } })();
+    const base = SECURE_AUTH_WORKER_BASE;
     if (!base) {
       userProfile.loggedIn = false;
       intelligenceMode = "";
@@ -2297,14 +2293,14 @@ $("mic").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecogn
     // A valid HttpOnly cookie may resume a session; no token is read by JavaScript.
     let resumed = false;
     try {
-      const savedBase = localStorage.getItem("charandas_secure_auth_base") || "";
       const savedMode = localStorage.getItem("charandas_intelligence_mode") || "";
-      if (/^https:\/\//i.test(savedBase) && (savedMode === "garrf" || savedMode === "client")) {
-        const me = await fetch(savedBase.replace(/\/+$/, "") + "/auth/me", { credentials: "include", cache: "no-store" });
+      const savedBase = SECURE_AUTH_WORKER_BASE;
+      if (savedMode === "garrf" || savedMode === "client") {
+        const me = await fetch(savedBase + "/auth/me", { credentials: "include", cache: "no-store" });
         const md = await me.json().catch(() => ({}));
         const roleExpected = savedMode === "garrf" ? "founder" : "client";
         if (me.ok && md.authenticated && md.role === roleExpected) {
-          secureAuthBaseUrl = savedBase.replace(/\/+$/, "");
+          secureAuthBaseUrl = SECURE_AUTH_WORKER_BASE;
           secureSessionRole = md.role;
           intelligenceMode = savedMode;
           userProfile.intelligenceMode = savedMode;
