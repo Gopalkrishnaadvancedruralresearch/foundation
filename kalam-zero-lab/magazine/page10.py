@@ -63,7 +63,7 @@ def generate_magazine_page_10_pillars_part2():
     ax.add_patch(header_box)
 
     logo_drawn = False
-    logo_url = "https://garrf.in/kalam-zero-lab/assets/logo.jpeg"
+    logo_url = "https://garrf.in/kalam-zero-lab/logo.jpeg"
     try:
         req = urllib.request.Request(logo_url, headers={'User-Agent': 'Mozilla/5.0'})
         with urllib.request.urlopen(req, timeout=8) as response:

@@ -1,0 +1,1224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gopalkrishna Advanced Rural Research Foundation - Humanoid Gripper Simulator</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js and OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            accentCyan: '#00f2fe',
+            accentOrange: '#f59e0b',
+            accentGreen: '#10b981',
+            accentRed: '#f43f5e',
+            cadBg: '#0e1626',
+            cadCard: 'rgba(15, 23, 42, 0.92)',
+          },
+          fontFamily: {
+            mono: ['JetBrains Mono', 'Fira Code', 'monospace'],
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    .cad-blur {
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(0, 242, 254, 0.2);
+      box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.6);
+    }
+    .glow-cyan {
+      box-shadow: 0 0 16px rgba(0, 242, 254, 0.4);
+    }
+    input[type=range] {
+      accent-color: #00f2fe;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #090d16;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e293b;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #00f2fe;
+    }
+  </style>
+</head>
+<body class="bg-[#0b1120] text-slate-100 font-sans h-screen w-screen overflow-hidden flex flex-col select-none">
+
+  <!-- Top Header with Foundation Branding, Logo and India Roundel -->
+  <header class="h-16 border-b border-slate-700/80 bg-[#0f172a]/95 backdrop-blur z-30 flex items-center justify-between px-3 sm:px-6 shrink-0">
+    <div class="flex items-center gap-3">
+      <!-- Logo Container -->
+      <div class="relative w-11 h-11 rounded-lg overflow-hidden flex items-center justify-center bg-slate-900 border border-slate-600 shrink-0">
+        <img src="logo.jpeg" alt="GARRF Logo" class="w-full h-full object-cover" onerror="this.style.display='none'; document.getElementById('logo-fallback').style.display='flex';">
+        <div id="logo-fallback" class="w-full h-full hidden items-center justify-center bg-gradient-to-br from-emerald-600 via-teal-700 to-cyan-800 text-white font-black text-xs">
+          GAR
+        </div>
+      </div>
+
+      <!-- Foundation & Project Branding -->
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-xs sm:text-sm font-black tracking-wide uppercase text-white leading-tight">
+            Gopalkrishna Advanced Rural Research Foundation[cite: 1]
+          </h1>
+          <span class="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-cyan-950 text-accentCyan border border-cyan-500/40 font-mono text-[10px] font-bold">
+            HUMANOID LAB
+          </span>
+        </div>
+        <p class="text-[10px] sm:text-[11px] text-cyan-400 font-mono flex items-center gap-1.5">
+          <span>Continuous Kinematic Humanoid Gripper Simulator (Clear Workspace)[cite: 6]</span>
+        </p>
+      </div>
+    </div>
+
+    <!-- Center: Actuation Mode Selector[cite: 1, 2, 6] -->
+    <div class="hidden lg:flex items-center bg-slate-900/90 rounded-lg p-1 border border-slate-700 text-xs font-mono">
+      <button onclick="setActuationMode('tendon')" id="btn-mode-tendon" class="px-3 py-1.5 rounded-md font-semibold transition-all text-black bg-accentCyan shadow-sm flex items-center gap-1.5">
+        <i data-lucide="git-branch" class="w-3.5 h-3.5"></i> Tendon-Driven[cite: 1, 2, 6]
+      </button>
+      <button onclick="setActuationMode('direct')" id="btn-mode-direct" class="px-3 py-1.5 rounded-md font-semibold transition-all text-slate-400 hover:text-white flex items-center gap-1.5">
+        <i data-lucide="zap" class="w-3.5 h-3.5"></i> Direct In-Finger BLDC[cite: 1, 2, 6]
+      </button>
+      <button onclick="setActuationMode('linkage')" id="btn-mode-linkage" class="px-3 py-1.5 rounded-md font-semibold transition-all text-slate-400 hover:text-white flex items-center gap-1.5">
+        <i data-lucide="link" class="w-3.5 h-3.5"></i> Underactuated Linkage[cite: 2, 6]
+      </button>
+    </div>
+
+    <!-- Right: India Flag Badge and Camera Control Shortcuts -->
+    <div class="flex items-center gap-3">
+      <!-- India Badge[cite: 1] -->
+      <div class="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 shadow-sm">
+        <svg class="w-6 h-6 rounded-full shadow" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect width="36" height="12" fill="#FF9933"/>
+          <rect y="12" width="36" height="12" fill="#FFFFFF"/>
+          <rect y="24" width="36" height="12" fill="#138808"/>
+          <circle cx="18" cy="18" r="4.5" stroke="#000080" stroke-width="0.8" fill="none"/>
+          <circle cx="18" cy="18" r="1.1" fill="#000080"/>
+          <g stroke="#000080" stroke-width="0.35">
+            <line x1="18" y1="13.5" x2="18" y2="22.5"/>
+            <line x1="13.5" y1="18" x2="22.5" y2="18"/>
+            <line x1="14.8" y1="14.8" x2="21.2" y2="21.2"/>
+            <line x1="14.8" y1="21.2" x2="21.2" y2="14.8"/>
+          </g>
+        </svg>
+        <span class="text-xs font-bold tracking-wider font-mono text-slate-200 hidden sm:inline">INDIA[cite: 1]</span>
+      </div>
+
+      <button onclick="focusGripperView()" class="px-2.5 py-1.5 rounded-lg border border-cyan-500/50 bg-cyan-950/60 text-cyan-300 hover:bg-cyan-500/20 text-xs font-mono transition flex items-center gap-1 font-semibold" title="Zoom in to Gripper">
+        <i data-lucide="zoom-in" class="w-3.5 h-3.5"></i> Focus Gripper[cite: 6]
+      </button>
+      <button onclick="resetFullBodyView()" class="p-2 rounded-lg border border-slate-700 bg-slate-900 text-slate-400 hover:text-accentCyan transition" title="Show Full Compact Humanoid">
+        <i data-lucide="user" class="w-4 h-4"></i>
+      </button>
+      <button onclick="toggleWireframe()" id="btn-wireframe" class="p-2 rounded-lg border border-slate-700 bg-slate-900 text-slate-400 hover:text-accentCyan transition" title="Toggle Wireframe CAD Mode[cite: 2, 6]">
+        <i data-lucide="grid" class="w-4 h-4"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Viewport Workspace[cite: 2, 6] -->
+  <main class="relative flex-1 w-full h-[calc(100vh-6.5rem)] flex overflow-hidden">
+
+    <!-- High-Contrast 3D Canvas Area[cite: 2, 6] -->
+    <div id="viewport-container" class="relative flex-1 h-full w-full bg-[#11192b]">
+      <canvas id="three-canvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+
+      <!-- Viewport Information Pill[cite: 2, 6] -->
+      <div class="absolute top-4 left-4 z-10 pointer-events-none flex flex-col gap-1.5 font-mono text-[11px]">
+        <div class="flex items-center gap-2 bg-slate-900/95 backdrop-blur px-3 py-1.5 rounded-md border border-cyan-500/30 shadow-lg">
+          <span class="w-2.5 h-2.5 rounded-full bg-accentCyan animate-pulse"></span>
+          <span>MODE: <span id="hud-mode-name" class="text-accentCyan font-bold">TENDON / CABLE-DRIVEN[cite: 1, 2, 6]</span></span>
+        </div>
+        <div class="bg-slate-900/90 backdrop-blur px-3 py-1 rounded-md border border-slate-700 text-slate-300">
+          <span>WORKSPACE CLEARANCE: </span><span class="text-emerald-400 font-bold">EXTENDED ARM • FULL DIGIT ISOLATION</span>
+        </div>
+      </div>
+
+      <!-- Quick Preset Grasps[cite: 2, 6] -->
+      <div class="absolute bottom-4 left-1/2 -translate-x-1/2 z-10 cad-blur px-3 py-2 rounded-2xl flex items-center gap-1.5 sm:gap-2 text-xs font-mono max-w-[95%] overflow-x-auto shadow-2xl">
+        <span class="text-slate-400 text-[11px] font-bold uppercase tracking-wider mr-1 flex items-center gap-1.5 shrink-0">
+          <i data-lucide="play" class="w-3.5 h-3.5 text-accentCyan"></i> Grasps:[cite: 2, 6]
+        </span>
+        <button onclick="applyGraspPreset('open')" class="preset-btn px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white transition shrink-0">Open Hand[cite: 2, 6]</button>
+        <button onclick="applyGraspPreset('power')" class="preset-btn px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white transition shrink-0">Power Grasp[cite: 2, 6]</button>
+        <button onclick="applyGraspPreset('pinch')" class="preset-btn px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white transition shrink-0">Precision Pinch[cite: 2, 6]</button>
+        <button onclick="applyGraspPreset('tripod')" class="preset-btn px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white transition shrink-0">Tripod[cite: 2, 6]</button>
+        <button onclick="applyGraspPreset('lateral')" class="preset-btn px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white transition shrink-0">Lateral Key[cite: 2, 6]</button>
+        <button onclick="applyGraspPreset('rest')" class="preset-btn px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white transition shrink-0">Resting Pose[cite: 2, 6]</button>
+      </div>
+
+      <!-- Real-time Tactile Readout Panel[cite: 1, 2, 6] -->
+      <div class="hidden sm:flex absolute bottom-4 left-4 z-10 cad-blur p-3 rounded-xl flex-col gap-2 w-64 text-xs font-mono shadow-2xl">
+        <div class="flex items-center justify-between border-b border-slate-700 pb-1.5">
+          <span class="font-bold text-white flex items-center gap-1.5 text-[11px]">
+            <i data-lucide="fingerprint" class="w-3.5 h-3.5 text-accentCyan"></i> Tactile Pressure Feedback[cite: 1, 2, 6]
+          </span>
+          <span id="tactile-live-indicator" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        </div>
+        <div class="space-y-1.5 text-[11px]">
+          <div>
+            <div class="flex items-center justify-between">
+              <span class="text-slate-300">Thumb Tip:[cite: 2, 6]</span>
+              <span id="readout-thumb" class="text-accentCyan font-bold">0.2 N[cite: 2, 6]</span>
+            </div>
+            <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden mt-0.5">
+              <div id="bar-thumb" class="bg-gradient-to-r from-accentCyan to-accentOrange h-full w-[2%] transition-all duration-150"></div>
+            </div>
+          </div>
+          <div>
+            <div class="flex items-center justify-between">
+              <span class="text-slate-300">Index Tip:[cite: 2, 6]</span>
+              <span id="readout-index" class="text-accentCyan font-bold">0.1 N[cite: 2, 6]</span>
+            </div>
+            <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden mt-0.5">
+              <div id="bar-index" class="bg-gradient-to-r from-accentCyan to-accentOrange h-full w-[1%] transition-all duration-150"></div>
+            </div>
+          </div>
+          <div>
+            <div class="flex items-center justify-between">
+              <span class="text-slate-300">Middle Tip:[cite: 2, 6]</span>
+              <span id="readout-middle" class="text-accentCyan font-bold">0.1 N[cite: 2, 6]</span>
+            </div>
+            <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden mt-0.5">
+              <div id="bar-middle" class="bg-gradient-to-r from-accentCyan to-accentOrange h-full w-[1%] transition-all duration-150"></div>
+            </div>
+          </div>
+          <div>
+            <div class="flex items-center justify-between">
+              <span class="text-slate-300">Ring & Little (Pinky):</span>
+              <span id="readout-ringpinky" class="text-accentCyan font-bold">0.1 N</span>
+            </div>
+            <div class="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden mt-0.5">
+              <div id="bar-ringpinky" class="bg-gradient-to-r from-accentCyan to-accentOrange h-full w-[1%] transition-all duration-150"></div>
+            </div>
+          </div>
+        </div>
+        <div class="text-[9px] text-slate-400 pt-1 border-t border-slate-700 flex items-center justify-between">
+          <span>Heatmap:</span>
+          <span class="text-cyan-300 font-semibold">0N (Cyan) &rarr; 10N (Red)</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Sidebar: Controls & Inspector[cite: 1, 2, 6] -->
+    <aside class="w-80 sm:w-96 h-full cad-blur border-l border-slate-700 flex flex-col z-20 overflow-hidden shrink-0">
+      <div class="flex items-center border-b border-slate-700 text-xs font-semibold bg-slate-900">
+        <button onclick="switchTab('kinematics')" id="tab-btn-kinematics" class="flex-1 py-3 text-center border-b-2 border-accentCyan text-accentCyan flex items-center justify-center gap-1.5">
+          <i data-lucide="sliders" class="w-3.5 h-3.5"></i> Gripper Controls[cite: 6]
+        </button>
+        <button onclick="switchTab('anatomy')" id="tab-btn-anatomy" class="flex-1 py-3 text-center border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center justify-center gap-1.5">
+          <i data-lucide="book-open" class="w-3.5 h-3.5"></i> Humanoid & BOM[cite: 2, 6]
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto p-4 space-y-4 text-sm">
+
+        <!-- KINEMATICS TAB[cite: 2, 6] -->
+        <div id="tab-kinematics" class="space-y-4">
+          
+          <!-- Master Gripper Clench[cite: 2, 6] -->
+          <div class="p-3 bg-slate-800/80 rounded-xl border border-slate-700 space-y-2">
+            <div class="flex items-center justify-between text-xs font-mono">
+              <span class="text-white font-bold flex items-center gap-1.5">
+                <i data-lucide="gauge" class="w-3.5 h-3.5 text-accentGreen"></i> Master Gripper Clench
+              </span>
+              <span id="label-master-grasp" class="text-accentGreen font-black text-sm">0%[cite: 2, 6]</span>
+            </div>
+            <input type="range" id="slider-master-grasp" min="0" max="100" value="0" class="w-full h-1.5 bg-slate-900 rounded-lg cursor-pointer">
+            <p class="text-[11px] text-slate-300">Synchronously flexes all 5 fingers to enclose around the target object[cite: 6].</p>
+          </div>
+
+          <!-- Arm Presentation Elevation / Extension -->
+          <div class="p-3 bg-slate-800/80 rounded-xl border border-slate-700 space-y-2">
+            <div class="flex items-center justify-between text-xs font-mono">
+              <span class="text-white font-bold flex items-center gap-1.5">
+                <i data-lucide="move-up-right" class="w-3.5 h-3.5 text-cyan-400"></i> Arm Presentation Angle[cite: 6]
+              </span>
+              <span id="label-arm-elevation" class="text-cyan-400 font-bold">25°</span>
+            </div>
+            <input type="range" id="slider-arm-elevation" min="0" max="60" value="25" class="w-full h-1.5 bg-slate-900 rounded-lg cursor-pointer">
+            <p class="text-[11px] text-slate-300">Controls forward shoulder pitch to move the hand away from the torso.</p>
+          </div>
+
+          <!-- Lateral Reach Slider (Move Far from Body) -->
+          <div class="p-3 bg-slate-800/80 rounded-xl border border-slate-700 space-y-2">
+            <div class="flex items-center justify-between text-xs font-mono">
+              <span class="text-white font-bold flex items-center gap-1.5">
+                <i data-lucide="arrow-right-left" class="w-3.5 h-3.5 text-accentOrange"></i> Lateral Distance (Clear Body)
+              </span>
+              <span id="label-arm-abduction" class="text-accentOrange font-bold">20°</span>
+            </div>
+            <input type="range" id="slider-arm-abduction" min="5" max="45" value="20" class="w-full h-1.5 bg-slate-900 rounded-lg cursor-pointer">
+            <p class="text-[11px] text-slate-300">Swings the entire arm outward to ensure the 5th finger has maximum clear space.</p>
+          </div>
+
+          <!-- Exploded View Slider[cite: 1, 2, 6] -->
+          <div class="p-3 bg-slate-800/80 rounded-xl border border-slate-700 space-y-2">
+            <div class="flex items-center justify-between text-xs font-mono">
+              <span class="text-white font-bold flex items-center gap-1.5">
+                <i data-lucide="unfold-horizontal" class="w-3.5 h-3.5 text-accentCyan"></i> Exploded Hand Inspection[cite: 1, 2, 6]
+              </span>
+              <span id="label-explode" class="text-accentCyan font-bold">0%[cite: 2, 6]</span>
+            </div>
+            <input type="range" id="slider-explode" min="0" max="100" value="0" class="w-full h-1.5 bg-slate-900 rounded-lg cursor-pointer">
+          </div>
+
+          <!-- Individual Finger Joint Angle Sliders[cite: 2, 6] -->
+          <div class="space-y-2.5">
+            <div class="text-[11px] font-mono uppercase tracking-wider text-slate-300 font-bold flex items-center justify-between">
+              <span>Finger Articulations[cite: 2, 6]</span>
+              <button onclick="resetJoints()" class="text-accentCyan text-[11px] hover:underline">Reset[cite: 2, 6]</button>
+            </div>
+
+            <!-- Thumb[cite: 2, 6] -->
+            <div class="p-3 bg-slate-800/50 rounded-xl border border-slate-700 space-y-2 text-xs font-mono">
+              <div class="flex justify-between items-center text-cyan-300 font-bold">
+                <span>Thumb Opposition[cite: 2, 6]</span>
+                <span id="val-thumb-opp">20°[cite: 2, 6]</span>
+              </div>
+              <input type="range" id="slider-thumb-opp" min="0" max="85" value="20" class="w-full h-1 bg-slate-900 rounded cursor-pointer">
+              
+              <div class="flex justify-between items-center text-slate-200">
+                <span>Thumb Flexion[cite: 2, 6]</span>
+                <span id="val-thumb-curl">15°[cite: 2, 6]</span>
+              </div>
+              <input type="range" id="slider-thumb-curl" min="0" max="85" value="15" class="w-full h-1 bg-slate-900 rounded cursor-pointer">
+            </div>
+
+            <!-- Index[cite: 2, 6] -->
+            <div class="p-2.5 bg-slate-800/50 rounded-xl border border-slate-700 space-y-1 text-xs font-mono">
+              <div class="flex justify-between items-center text-slate-200">
+                <span>Index Finger Curl[cite: 2, 6]</span>
+                <span id="val-index" class="text-accentCyan font-bold">10°[cite: 2, 6]</span>
+              </div>
+              <input type="range" id="slider-index" min="0" max="95" value="10" class="w-full h-1 bg-slate-900 rounded cursor-pointer">
+            </div>
+
+            <!-- Middle[cite: 2, 6] -->
+            <div class="p-2.5 bg-slate-800/50 rounded-xl border border-slate-700 space-y-1 text-xs font-mono">
+              <div class="flex justify-between items-center text-slate-200">
+                <span>Middle Finger Curl[cite: 2, 6]</span>
+                <span id="val-middle" class="text-accentCyan font-bold">10°[cite: 2, 6]</span>
+              </div>
+              <input type="range" id="slider-middle" min="0" max="95" value="10" class="w-full h-1 bg-slate-900 rounded cursor-pointer">
+            </div>
+
+            <!-- Ring & Pinky[cite: 2, 6] -->
+            <div class="p-2.5 bg-slate-800/50 rounded-xl border border-slate-700 space-y-1 text-xs font-mono">
+              <div class="flex justify-between items-center text-slate-200">
+                <span>Ring & 5th Finger (Pinky) Curl</span>
+                <span id="val-ringpinky" class="text-accentCyan font-bold">10°[cite: 2, 6]</span>
+              </div>
+              <input type="range" id="slider-ringpinky" min="0" max="95" value="10" class="w-full h-1 bg-slate-900 rounded cursor-pointer">
+            </div>
+          </div>
+        </div>
+
+        <!-- ANATOMY & BOM TAB[cite: 1, 2, 6] -->
+        <div id="tab-anatomy" class="space-y-4 hidden">
+          <div id="inspector-card" class="p-4 bg-slate-800 rounded-xl border border-cyan-500/40 space-y-3 shadow-lg">
+            <div class="flex items-center justify-between border-b border-slate-700 pb-2">
+              <h3 id="card-title" class="font-bold text-accentCyan text-sm flex items-center gap-1.5">
+                <i data-lucide="info" class="w-4 h-4"></i> Humanoid Extended Gripper[cite: 2, 6]
+              </h3>
+              <span id="card-tag" class="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-700">Clear Kinematics</span>
+            </div>
+
+            <div class="space-y-2 text-xs">
+              <div>
+                <span class="text-slate-400 font-mono text-[10px] uppercase block font-bold">What It Is:[cite: 2, 6]</span>
+                <p id="card-what" class="text-slate-200 leading-relaxed">
+                  5-finger anthropomorphic end-effector mounted with ergonomic offset from the humanoid torso, providing 360-degree joint visibility without chassis collision[cite: 2, 6].
+                </p>
+              </div>
+
+              <div>
+                <span class="text-slate-400 font-mono text-[10px] uppercase block font-bold">Why Humanoids Use It:[cite: 2, 6]</span>
+                <p id="card-why" class="text-slate-300 leading-relaxed">
+                  Forward and lateral shoulder pitch creates an unobstructed manipulation hemisphere in front of the robot's binocular cameras for clean pick-and-place trajectories[cite: 2, 6].
+                </p>
+              </div>
+
+              <div class="pt-2 border-t border-slate-700">
+                <span class="text-amber-400 font-mono text-[10px] uppercase block font-bold">Specs & Recommended Components:[cite: 6]</span>
+                <p id="card-specs" class="text-slate-200 font-mono text-[11px] leading-relaxed">
+                  Dyneema braid > 450N; MF52ZZ flanged miniature bearings; coreless BLDC motors housed inside the forearm chassis[cite: 2, 6].
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <span class="text-[11px] font-mono uppercase tracking-wider text-slate-300 font-bold block">Quick Anatomy Explorer:[cite: 2, 6]</span>
+            <div class="grid grid-cols-1 gap-2 text-xs font-mono">
+              <button onclick="inspectComponent('humanoidTorso')" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-left border border-slate-700 text-slate-200 flex items-center justify-between">
+                <span>01. Compact Humanoid Torso[cite: 6]</span>
+                <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-accentCyan"></i>
+              </button>
+              <button onclick="inspectComponent('headVisor')" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-left border border-slate-700 text-slate-200 flex items-center justify-between">
+                <span>02. Perception Head & Visor[cite: 6]</span>
+                <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-accentCyan"></i>
+              </button>
+              <button onclick="inspectComponent('fingertips')" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-left border border-slate-700 text-slate-200 flex items-center justify-between">
+                <span>03. Gripper Tactile Fingertips[cite: 2, 6]</span>
+                <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-accentCyan"></i>
+              </button>
+              <button onclick="inspectComponent('tendons')" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-left border border-slate-700 text-slate-200 flex items-center justify-between">
+                <span>04. Continuous Tendon Lines[cite: 2, 6]</span>
+                <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-accentCyan"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="p-3 border-t border-slate-700 bg-slate-900 text-xs font-mono shrink-0">
+        <div class="grid grid-cols-2 gap-2 text-[11px]">
+          <div>
+            <span class="text-slate-400 block text-[9px] uppercase">Grasp Stability:[cite: 6]</span>
+            <span id="tel-equil" class="text-accentCyan font-bold">Stable (Isolated Clear)</span>
+          </div>
+          <div>
+            <span class="text-slate-400 block text-[9px] uppercase">Contact Force:[cite: 6]</span>
+            <span id="tel-force" class="text-emerald-400 font-bold">0.8 N[cite: 2, 6]</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Authorship Footer[cite: 1, 6] -->
+  <footer class="h-10 border-t border-slate-700/80 bg-[#090e1a] px-4 flex items-center justify-between text-xs font-mono z-30 shrink-0">
+    <div class="flex items-center gap-2 text-slate-300 truncate">
+      <i data-lucide="shield-check" class="w-3.5 h-3.5 text-cyan-400 shrink-0"></i>
+      <span class="truncate">Developed & copyright @ Annamdas Venu Gopal Madhav & Shantanu Vasudev Krishna Annamdas[cite: 1]</span>
+    </div>
+    <div class="hidden md:flex items-center gap-3 text-[11px] text-slate-400 shrink-0">
+      <span>Virtual AISIA Lab[cite: 6]</span>
+      <span>•</span>
+      <span>All Rights Reserved[cite: 6]</span>
+    </div>
+  </footer>
+
+  <script>
+    const state = {
+      actuationMode: 'tendon', // 'tendon' | 'direct' | 'linkage'[cite: 2, 6]
+      explode: 0, //[cite: 2, 6]
+      masterGrasp: 0, //[cite: 2, 6]
+      armElevation: 25,
+      armAbduction: 20,
+      wireframe: false, //[cite: 2, 6]
+      joints: {
+        thumbOpp: 20, //[cite: 2, 6]
+        thumbCurl: 15, //[cite: 2, 6]
+        index: 10, //[cite: 2, 6]
+        middle: 10, //[cite: 2, 6]
+        ringpinky: 10 //[cite: 2, 6]
+      }
+    };
+
+    const explodeVectors = {
+      thumb: new THREE.Vector3(-0.35, 0.1, 0.2),
+      index: new THREE.Vector3(-0.25, 0.15, 0.35),
+      middle: new THREE.Vector3(-0.08, 0.18, 0.4),
+      ring: new THREE.Vector3(0.12, 0.15, 0.35),
+      pinky: new THREE.Vector3(0.3, 0.12, 0.3)
+    };
+
+    const anatomyData = {
+      humanoidTorso: {
+        title: "Compact Humanoid Upper Torso",
+        tag: "Structural Skeleton",
+        what: "High-rigidity aluminum alloy chassis housing the central power management hub, arm shoulder pivots, and cooling channels.",
+        why: "Maintains robot balance while providing stable reference anchors for the dual arm kinematic chains.",
+        specs: "7075-T6 CNC milled monocoque chassis; integrated 48V DC bus distribution."
+      },
+      headVisor: {
+        title: "Perception Sensor Head & Stereo Visor",
+        tag: "Vision Subsystem",
+        what: "Stereo RGB-D depth camera array with 2-DoF neck pan-tilt actuators.",
+        why: "Visual servoing to track and guide the gripper toward targeted grasping coordinates.",
+        specs: "Active IR depth sensor; 1080p 60fps stereo cameras with wide field-of-view lenses."
+      },
+      fingertips: {
+        title: "Continuous Tactile Fingertip Pads[cite: 2, 6]",
+        tag: "Fingertip Volar Link[cite: 2, 6]",
+        what: "Curved elastomeric silicone skins embedded with piezoresistive arrays for high-frequency normal and slip force detection[cite: 2, 6].",
+        why: "Ensures the humanoid knows exactly when touch contact is made and dynamically holds objects without crushing them[cite: 2, 6].",
+        specs: "16-point piezoresistive sensor matrix; Velostat embedded in 30A Shore silicone[cite: 2, 6]."
+      },
+      tendons: {
+        title: "Continuous UHMWPE Tendon Cables[cite: 2, 6]",
+        tag: "Transmission Network[cite: 2, 6]",
+        what: "High-tensile Dyneema synthetic cables routed through low-friction knuckle channels directly to the distal phalanges[cite: 2, 6].",
+        why: "Transmits flexion force remotely with zero back-drive backlash, keeping finger mass ultra-light[cite: 2, 6].",
+        specs: "0.45mm braided Dyneema (>450N breaking force); PTFE Bowden sheath routing[cite: 2, 6]."
+      }
+    };
+
+    let scene, camera, renderer, controls;
+    let humanoidRoot, rightShoulderGroup, rightForearmGroup, rightHandGroup;
+    let fingers = {};
+    let tendonCables = [];
+    let directMotors = [];
+    let linkageBars = [];
+    let tactileMeshes = [];
+    let sharedMaterials = {};
+    let raycaster, mouse;
+
+    function initMaterials() {
+      sharedMaterials.armorWhite = new THREE.MeshStandardMaterial({
+        color: 0xedf2f7,
+        metalness: 0.15,
+        roughness: 0.25,
+        name: 'armorWhite'
+      });
+
+      sharedMaterials.metalDark = new THREE.MeshStandardMaterial({
+        color: 0x1e293b,
+        metalness: 0.85,
+        roughness: 0.35,
+        name: 'metalDark'
+      });
+
+      sharedMaterials.aluminumSilver = new THREE.MeshStandardMaterial({
+        color: 0xd8e2ed,
+        metalness: 0.95,
+        roughness: 0.18,
+        name: 'aluminumSilver'
+      });
+
+      sharedMaterials.visorGlow = new THREE.MeshStandardMaterial({
+        color: 0x00f2fe,
+        emissive: 0x00d2fe,
+        emissiveIntensity: 0.9,
+        roughness: 0.15,
+        metalness: 0.1
+      });
+
+      sharedMaterials.copperWinding = new THREE.MeshStandardMaterial({
+        color: 0xd97706,
+        metalness: 0.8,
+        roughness: 0.25,
+        name: 'copperWinding'
+      });
+
+      sharedMaterials.tactilePad = new THREE.MeshStandardMaterial({
+        color: 0x00f2fe,
+        emissive: 0x005577,
+        emissiveIntensity: 0.45,
+        roughness: 0.4,
+        metalness: 0.1,
+        name: 'tactilePad'
+      });
+
+      sharedMaterials.tendonLine = new THREE.LineBasicMaterial({
+        color: 0xf59e0b,
+        linewidth: 2.5
+      });
+
+      sharedMaterials.linkageGreen = new THREE.MeshStandardMaterial({
+        color: 0x10b981,
+        metalness: 0.8,
+        roughness: 0.3,
+        name: 'linkageGreen'
+      });
+
+      sharedMaterials.targetCylinder = new THREE.MeshStandardMaterial({
+        color: 0xfbbf24,
+        metalness: 0.4,
+        roughness: 0.3,
+        transparent: true,
+        opacity: 0.9
+      });
+    }
+
+    function buildContinuousPhalanx(length, radius, hasPad, fingerName) {
+      const phalanxGroup = new THREE.Group();
+
+      const jointBall = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.15, 16, 16), sharedMaterials.aluminumSilver);
+      phalanxGroup.add(jointBall);
+
+      const jointPin = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.5, radius * 0.5, radius * 2.5, 12), sharedMaterials.metalDark);
+      jointPin.rotation.z = Math.PI / 2;
+      phalanxGroup.add(jointPin);
+
+      const boneGeo = new THREE.CylinderGeometry(radius * 0.88, radius, length, 16);
+      const bone = new THREE.Mesh(boneGeo, sharedMaterials.metalDark);
+      bone.position.y = length / 2;
+      phalanxGroup.add(bone);
+
+      const sleeveGeo = new THREE.BoxGeometry(radius * 1.7, length * 0.82, radius * 1.7);
+      const sleeve = new THREE.Mesh(sleeveGeo, sharedMaterials.armorWhite);
+      sleeve.position.y = length / 2;
+      phalanxGroup.add(sleeve);
+
+      if (hasPad) {
+        const padMesh = new THREE.Mesh(new THREE.BoxGeometry(radius * 1.4, length * 0.65, radius * 0.55), sharedMaterials.tactilePad.clone());
+        padMesh.position.set(0, length * 0.55, radius * 0.9);
+        padMesh.userData = { componentKey: 'fingertips', finger: fingerName };
+        phalanxGroup.add(padMesh);
+        tactileMeshes.push({ mesh: padMesh, finger: fingerName });
+      }
+
+      return { group: phalanxGroup, length };
+    }
+
+    function buildFingerChain(name, parent, posX, posY, posZ, scale = 1.0) {
+      const root = new THREE.Group();
+      root.position.set(posX, posY, posZ);
+      parent.add(root);
+
+      const mcpGroup = new THREE.Group();
+      root.add(mcpGroup);
+      const p1 = buildContinuousPhalanx(0.48 * scale, 0.12 * scale, false, name);
+      mcpGroup.add(p1.group);
+
+      const pipGroup = new THREE.Group();
+      pipGroup.position.set(0, p1.length, 0);
+      mcpGroup.add(pipGroup);
+      const p2 = buildContinuousPhalanx(0.38 * scale, 0.105 * scale, false, name);
+      pipGroup.add(p2.group);
+
+      const dipGroup = new THREE.Group();
+      dipGroup.position.set(0, p2.length, 0);
+      pipGroup.add(dipGroup);
+      const p3 = buildContinuousPhalanx(0.30 * scale, 0.095 * scale, true, name);
+      dipGroup.add(p3.group);
+
+      fingers[name] = {
+        root,
+        mcp: mcpGroup,
+        pip: pipGroup,
+        dip: dipGroup,
+        basePos: new THREE.Vector3(posX, posY, posZ),
+        scale
+      };
+    }
+
+    function buildThumbChain(parent) {
+      const root = new THREE.Group();
+      root.position.set(-0.35, 0.15, 0.1);
+      parent.add(root);
+
+      const cmcGroup = new THREE.Group();
+      cmcGroup.rotation.y = -Math.PI / 3.8;
+      root.add(cmcGroup);
+
+      const mc = buildContinuousPhalanx(0.32, 0.12, false, 'thumb');
+      cmcGroup.add(mc.group);
+
+      const mcpGroup = new THREE.Group();
+      mcpGroup.position.set(0, mc.length, 0);
+      cmcGroup.add(mcpGroup);
+      const p1 = buildContinuousPhalanx(0.28, 0.105, false, 'thumb');
+      mcpGroup.add(p1.group);
+
+      const ipGroup = new THREE.Group();
+      ipGroup.position.set(0, p1.length, 0);
+      mcpGroup.add(ipGroup);
+      const p2 = buildContinuousPhalanx(0.24, 0.095, true, 'thumb');
+      ipGroup.add(p2.group);
+
+      fingers.thumb = {
+        root,
+        cmc: cmcGroup,
+        mcp: mcpGroup,
+        ip: ipGroup,
+        basePos: new THREE.Vector3(-0.35, 0.15, 0.1)
+      };
+    }
+
+    function buildHumanoidWithContinuousGripper() {
+      humanoidRoot = new THREE.Group();
+      humanoidRoot.position.set(0, -0.9, 0);
+      scene.add(humanoidRoot);
+
+      // --- COMPACT HUMANOID TORSO (Slimmer to guarantee zero finger collision) ---
+      const torsoGroup = new THREE.Group();
+      torsoGroup.position.set(0, 1.4, 0);
+      torsoGroup.userData = { componentKey: 'humanoidTorso' };
+      humanoidRoot.add(torsoGroup);
+
+      const chest = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 0.7), sharedMaterials.armorWhite);
+      torsoGroup.add(chest);
+
+      const spine = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.8, 16), sharedMaterials.metalDark);
+      spine.position.y = -0.85;
+      torsoGroup.add(spine);
+
+      const pelvis = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.45, 0.65), sharedMaterials.armorWhite);
+      pelvis.position.y = -1.35;
+      torsoGroup.add(pelvis);
+
+      const leftLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.13, 1.3, 16), sharedMaterials.metalDark);
+      leftLeg.position.set(-0.35, -2.1, 0);
+      torsoGroup.add(leftLeg);
+
+      const rightLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.13, 1.3, 16), sharedMaterials.metalDark);
+      rightLeg.position.set(0.35, -2.1, 0);
+      torsoGroup.add(rightLeg);
+
+      // --- HEAD & VISOR ---
+      const headGroup = new THREE.Group();
+      headGroup.position.set(0, 0.95, 0);
+      headGroup.userData = { componentKey: 'headVisor' };
+      torsoGroup.add(headGroup);
+
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.3, 16), sharedMaterials.metalDark);
+      neck.position.y = -0.12;
+      headGroup.add(neck);
+
+      const skull = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.6, 0.65), sharedMaterials.armorWhite);
+      skull.position.y = 0.25;
+      headGroup.add(skull);
+
+      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.15, 0.08), sharedMaterials.visorGlow);
+      visor.position.set(0, 0.28, 0.33);
+      headGroup.add(visor);
+
+      // --- LEFT COMPANION ARM ---
+      const leftShoulder = new THREE.Group();
+      leftShoulder.position.set(-0.85, 0.45, 0);
+      torsoGroup.add(leftShoulder);
+
+      const leftShoulderSphere = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 16), sharedMaterials.aluminumSilver);
+      leftShoulder.add(leftShoulderSphere);
+
+      const leftArm = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.11, 0.95, 16), sharedMaterials.armorWhite);
+      leftArm.position.set(-0.1, -0.48, 0);
+      leftArm.rotation.z = -0.2;
+      leftShoulder.add(leftArm);
+
+      const leftElbow = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 16), sharedMaterials.aluminumSilver);
+      leftElbow.position.set(-0.2, -1.0, 0.08);
+      leftShoulder.add(leftElbow);
+
+      const leftForearm = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.1, 0.85, 16), sharedMaterials.metalDark);
+      leftForearm.position.set(-0.2, -1.45, 0.2);
+      leftForearm.rotation.x = 0.4;
+      leftShoulder.add(leftForearm);
+
+      // --- RIGHT ARM WITH OUTWARD CLEARANCE (Fingers Far Away from Body) ---
+      // Moved shoulder farther out (x: 1.1) and slightly forward (z: 0.1)
+      rightShoulderGroup = new THREE.Group();
+      rightShoulderGroup.position.set(1.15, 0.45, 0.1);
+      torsoGroup.add(rightShoulderGroup);
+
+      const rightShoulderBall = new THREE.Mesh(new THREE.SphereGeometry(0.26, 16, 16), sharedMaterials.aluminumSilver);
+      rightShoulderGroup.add(rightShoulderBall);
+
+      // Bicep link - abducted outward and angled forward
+      const bicep = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.9, 16), sharedMaterials.armorWhite);
+      bicep.position.set(0.12, -0.42, 0.12);
+      bicep.rotation.z = THREE.MathUtils.degToRad(-15); // Lateral tilt away from chest
+      bicep.rotation.x = THREE.MathUtils.degToRad(-10);
+      rightShoulderGroup.add(bicep);
+
+      // Elbow joint placed clear of chest envelope
+      const elbowBall = new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 16), sharedMaterials.aluminumSilver);
+      elbowBall.position.set(0.26, -0.85, 0.25);
+      rightShoulderGroup.add(elbowBall);
+
+      // Forearm Group: projects forward +Z into open air
+      rightForearmGroup = new THREE.Group();
+      rightForearmGroup.position.set(0.26, -0.85, 0.25);
+      rightForearmGroup.rotation.x = THREE.MathUtils.degToRad(65); // angled forward toward user
+      rightForearmGroup.rotation.y = THREE.MathUtils.degToRad(-12); // yawed outward
+      rightShoulderGroup.add(rightForearmGroup);
+
+      // Forearm body
+      const forearmBody = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.14, 0.95, 16), sharedMaterials.armorWhite);
+      forearmBody.position.set(0, -0.48, 0);
+      rightForearmGroup.add(forearmBody);
+
+      // Exposed tendon winch motor pack
+      for (let i = 0; i < 5; i++) {
+        const angle = (i / 5) * Math.PI * 2;
+        const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.35, 12), sharedMaterials.copperWinding);
+        motor.position.set(Math.cos(angle) * 0.09, -0.48, Math.sin(angle) * 0.09);
+        motor.userData = { componentKey: 'actuators' };
+        rightForearmGroup.add(motor);
+      }
+
+      // Wrist Joint Ball (Far in front of robot)
+      const wristBall = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 16), sharedMaterials.aluminumSilver);
+      wristBall.position.set(0, -0.98, 0);
+      rightForearmGroup.add(wristBall);
+
+      // --- RIGHT HAND GRIPPER ROOT ---
+      rightHandGroup = new THREE.Group();
+      rightHandGroup.position.set(0, -1.04, 0);
+      rightHandGroup.rotation.x = THREE.MathUtils.degToRad(-15);
+      rightForearmGroup.add(rightHandGroup);
+
+      // Palm Chassis
+      const palmGeo = new THREE.BoxGeometry(0.68, 0.52, 0.22);
+      const palmMesh = new THREE.Mesh(palmGeo, sharedMaterials.metalDark);
+      palmMesh.position.set(0, -0.26, 0);
+      rightHandGroup.add(palmMesh);
+
+      const palmCover = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.48, 0.06), sharedMaterials.armorWhite);
+      palmCover.position.set(0, -0.26, -0.09);
+      rightHandGroup.add(palmCover);
+
+      // Connect 5 Continuous Digits with ample clear space around all knuckles
+      buildThumbChain(rightHandGroup);
+      buildFingerChain('index', rightHandGroup, -0.22, -0.52, 0.0, 1.0);
+      buildFingerChain('middle', rightHandGroup, -0.07, -0.54, 0.0, 1.06);
+      buildFingerChain('ring', rightHandGroup, 0.08, -0.52, 0.0, 0.98);
+      buildFingerChain('pinky', rightHandGroup, 0.22, -0.48, 0.0, 0.86);
+
+      // Dynamic Tendons & Linkages
+      buildTendonLines();
+      buildDirectInFingerMotors();
+      buildLinkageBars();
+
+      // High-Contrast Golden Grasp Target Cylinder positioned directly in grasp pocket
+      const targetCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 1.1, 32), sharedMaterials.targetCylinder);
+      targetCyl.position.set(0.04, -0.58, 0.28);
+      targetCyl.rotation.z = THREE.MathUtils.degToRad(18);
+      targetCyl.name = 'targetCylinder';
+      rightHandGroup.add(targetCyl);
+    }
+
+    function buildTendonLines() {
+      const digits = ['thumb', 'index', 'middle', 'ring', 'pinky'];
+      digits.forEach((digit, i) => {
+        const points = [
+          new THREE.Vector3((i - 2) * 0.06, 0.2, 0.0),
+          new THREE.Vector3((i - 2) * 0.07, -0.25, 0.06),
+          new THREE.Vector3((i - 2) * 0.08, -0.52, 0.08),
+          new THREE.Vector3((i - 2) * 0.09, -0.85, 0.1)
+        ];
+        const geom = new THREE.BufferGeometry().setFromPoints(points);
+        const line = new THREE.Line(geom, sharedMaterials.tendonLine);
+        line.userData = { componentKey: 'tendons' };
+        rightHandGroup.add(line);
+        tendonCables.push(line);
+      });
+    }
+
+    function buildDirectInFingerMotors() {
+      ['index', 'middle', 'ring', 'pinky'].forEach(name => {
+        const f = fingers[name];
+        const motorMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.18, 12), sharedMaterials.copperWinding);
+        motorMesh.position.set(0, 0.2, 0);
+        motorMesh.visible = false;
+        motorMesh.userData = { componentKey: 'actuators' };
+        f.mcp.add(motorMesh);
+        directMotors.push(motorMesh);
+      });
+    }
+
+    function buildLinkageBars() {
+      ['index', 'middle', 'ring', 'pinky'].forEach(name => {
+        const f = fingers[name];
+        const barMesh = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.35, 0.02), sharedMaterials.linkageGreen);
+        barMesh.position.set(0.06, 0.24, -0.04);
+        barMesh.visible = false;
+        barMesh.userData = { componentKey: 'joints' };
+        f.mcp.add(barMesh);
+        linkageBars.push(barMesh);
+      });
+    }
+
+    function initScene() {
+      const container = document.getElementById('viewport-container');
+      const canvas = document.getElementById('three-canvas');
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0e172a);
+      scene.fog = new THREE.FogExp2(0x0e172a, 0.035);
+
+      camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+      // Perfect viewpoint locked right onto the isolated gripper
+      camera.position.set(1.5, 0.6, 3.4);
+
+      renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.05;
+      controls.target.set(0.85, 0.1, 0.7);
+      controls.minDistance = 0.8;
+      controls.maxDistance = 14;
+
+      // Studio 3-Point Lighting
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.9);
+      scene.add(ambientLight);
+
+      const keyLight = new THREE.DirectionalLight(0xffffff, 1.4);
+      keyLight.position.set(6, 8, 7);
+      scene.add(keyLight);
+
+      const fillLight = new THREE.DirectionalLight(0x00f2fe, 1.8);
+      fillLight.position.set(-6, 2, 4);
+      scene.add(fillLight);
+
+      const rimLight = new THREE.DirectionalLight(0xf59e0b, 1.1);
+      rimLight.position.set(4, -4, -3);
+      scene.add(rimLight);
+
+      const grid = new THREE.GridHelper(16, 32, 0x00f2fe, 0x1e293b);
+      grid.position.y = -2.2;
+      scene.add(grid);
+
+      raycaster = new THREE.Raycaster();
+      mouse = new THREE.Vector2();
+
+      initMaterials();
+      buildHumanoidWithContinuousGripper();
+
+      window.addEventListener('resize', onWindowResize);
+      canvas.addEventListener('pointerdown', onCanvasClick);
+    }
+
+    function onWindowResize() {
+      const container = document.getElementById('viewport-container');
+      camera.aspect = container.clientWidth / container.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(container.clientWidth, container.clientHeight);
+    }
+
+    function updateKinematics() {
+      const masterFactor = state.masterGrasp / 100;
+
+      const indexFlex = THREE.MathUtils.degToRad(state.joints.index + masterFactor * 75);
+      const middleFlex = THREE.MathUtils.degToRad(state.joints.middle + masterFactor * 78);
+      const ringpinkyFlex = THREE.MathUtils.degToRad(state.joints.ringpinky + masterFactor * 82);
+
+      const thumbOpp = THREE.MathUtils.degToRad(state.joints.thumbOpp + masterFactor * 55);
+      const thumbCurl = THREE.MathUtils.degToRad(state.joints.thumbCurl + masterFactor * 65);
+
+      if (fingers.index) {
+        fingers.index.mcp.rotation.x = -indexFlex * 0.65;
+        fingers.index.pip.rotation.x = -indexFlex * 0.85;
+        fingers.index.dip.rotation.x = -indexFlex * 0.55;
+      }
+      if (fingers.middle) {
+        fingers.middle.mcp.rotation.x = -middleFlex * 0.65;
+        fingers.middle.pip.rotation.x = -middleFlex * 0.85;
+        fingers.middle.dip.rotation.x = -middleFlex * 0.55;
+      }
+      if (fingers.ring) {
+        fingers.ring.mcp.rotation.x = -ringpinkyFlex * 0.65;
+        fingers.ring.pip.rotation.x = -ringpinkyFlex * 0.85;
+        fingers.ring.dip.rotation.x = -ringpinkyFlex * 0.55;
+      }
+      if (fingers.pinky) {
+        fingers.pinky.mcp.rotation.x = -ringpinkyFlex * 0.7;
+        fingers.pinky.pip.rotation.x = -ringpinkyFlex * 0.9;
+        fingers.pinky.dip.rotation.x = -ringpinkyFlex * 0.6;
+      }
+
+      if (fingers.thumb) {
+        fingers.thumb.cmc.rotation.z = thumbOpp * 0.8;
+        fingers.thumb.cmc.rotation.y = -Math.PI / 3.8 + thumbOpp * 0.6;
+        fingers.thumb.mcp.rotation.x = -thumbCurl * 0.7;
+        fingers.thumb.ip.rotation.x = -thumbCurl * 0.8;
+      }
+
+      // Dynamic Arm Angles: forward elevation + lateral abduction away from body
+      if (rightShoulderGroup) {
+        rightShoulderGroup.rotation.x = THREE.MathUtils.degToRad(-state.armElevation);
+        rightShoulderGroup.rotation.z = THREE.MathUtils.degToRad(state.armAbduction);
+      }
+
+      const exp = state.explode / 100;
+      if (fingers.thumb) {
+        fingers.thumb.root.position.copy(fingers.thumb.basePos).addScaledVector(explodeVectors.thumb, exp);
+      }
+      ['index', 'middle', 'ring', 'pinky'].forEach(name => {
+        if (fingers[name]) {
+          fingers[name].root.position.copy(fingers[name].basePos).addScaledVector(explodeVectors[name], exp);
+        }
+      });
+
+      updateTactileSensors(masterFactor);
+    }
+
+    function updateTactileSensors(clenchRatio) {
+      const forceThumb = (clenchRatio * 8.6 + 0.2).toFixed(1);
+      const forceIndex = (clenchRatio * 9.4 + 0.1).toFixed(1);
+      const forceMiddle = (clenchRatio * 7.8 + 0.1).toFixed(1);
+      const forceRingPinky = (clenchRatio * 6.5 + 0.1).toFixed(1);
+
+      const rThumb = document.getElementById('readout-thumb');
+      if (rThumb) rThumb.innerText = `${forceThumb} N`;
+      const rIndex = document.getElementById('readout-index');
+      if (rIndex) rIndex.innerText = `${forceIndex} N`;
+      const rMid = document.getElementById('readout-middle');
+      if (rMid) rMid.innerText = `${forceMiddle} N`;
+      const rRP = document.getElementById('readout-ringpinky');
+      if (rRP) rRP.innerText = `${forceRingPinky} N`;
+
+      const bThumb = document.getElementById('bar-thumb');
+      if (bThumb) bThumb.style.width = `${Math.min(100, forceThumb * 10)}%`;
+      const bIndex = document.getElementById('bar-index');
+      if (bIndex) bIndex.style.width = `${Math.min(100, forceIndex * 10)}%`;
+      const bMid = document.getElementById('bar-middle');
+      if (bMid) bMid.style.width = `${Math.min(100, forceMiddle * 10)}%`;
+      const bRP = document.getElementById('bar-ringpinky');
+      if (bRP) bRP.style.width = `${Math.min(100, forceRingPinky * 10)}%`;
+
+      const telForce = document.getElementById('tel-force');
+      if (telForce) telForce.innerText = `${forceIndex} N`;
+
+      tactileMeshes.forEach(item => {
+        let f = forceIndex;
+        if (item.finger === 'thumb') f = forceThumb;
+        else if (item.finger === 'middle') f = forceMiddle;
+        else if (item.finger === 'ring' || item.finger === 'pinky') f = forceRingPinky;
+
+        const ratio = Math.min(1.0, f / 10.0);
+        const col = new THREE.Color();
+        if (ratio < 0.5) {
+          col.lerpColors(new THREE.Color(0x00f2fe), new THREE.Color(0xf59e0b), ratio * 2);
+        } else {
+          col.lerpColors(new THREE.Color(0xf59e0b), new THREE.Color(0xf43f5e), (ratio - 0.5) * 2);
+        }
+        item.mesh.material.color = col;
+        item.mesh.material.emissive = col;
+        item.mesh.material.emissiveIntensity = 0.4 + ratio * 1.6;
+      });
+    }
+
+    function setActuationMode(mode) {
+      state.actuationMode = mode;
+
+      ['tendon', 'direct', 'linkage'].forEach(m => {
+        const btn = document.getElementById(`btn-mode-${m}`);
+        if (!btn) return;
+        if (m === mode) {
+          btn.className = 'px-3 py-1.5 rounded-md font-semibold transition-all text-black bg-accentCyan shadow-sm flex items-center gap-1.5';
+        } else {
+          btn.className = 'px-3 py-1.5 rounded-md font-semibold transition-all text-slate-400 hover:text-white flex items-center gap-1.5';
+        }
+      });
+
+      const hudName = document.getElementById('hud-mode-name');
+      if (mode === 'tendon') {
+        if (hudName) hudName.innerText = 'TENDON / CABLE-DRIVEN';
+        tendonCables.forEach(t => t.visible = true);
+        directMotors.forEach(m => m.visible = false);
+        linkageBars.forEach(l => l.visible = false);
+      } else if (mode === 'direct') {
+        if (hudName) hudName.innerText = 'DIRECT IN-FINGER BLDC';
+        tendonCables.forEach(t => t.visible = false);
+        directMotors.forEach(m => m.visible = true);
+        linkageBars.forEach(l => l.visible = false);
+      } else if (mode === 'linkage') {
+        if (hudName) hudName.innerText = 'UNDERACTUATED 4-BAR LINKAGE';
+        tendonCables.forEach(t => t.visible = false);
+        directMotors.forEach(m => m.visible = false);
+        linkageBars.forEach(l => l.visible = true);
+      }
+    }
+
+    function applyGraspPreset(preset) {
+      const presets = {
+        open: { master: 0, opp: 15, curl: 5, index: 5, middle: 5, ringpinky: 5 },
+        power: { master: 85, opp: 50, curl: 60, index: 75, middle: 80, ringpinky: 85 },
+        pinch: { master: 35, opp: 85, curl: 45, index: 65, middle: 10, ringpinky: 10 },
+        tripod: { master: 45, opp: 70, curl: 50, index: 60, middle: 60, ringpinky: 15 },
+        lateral: { master: 50, opp: 10, curl: 70, index: 85, middle: 90, ringpinky: 90 },
+        rest: { master: 15, opp: 20, curl: 15, index: 15, middle: 18, ringpinky: 20 }
+      };
+
+      const cfg = presets[preset];
+      if (!cfg) return;
+
+      animateSlider('slider-master-grasp', cfg.master, v => { state.masterGrasp = v; document.getElementById('label-master-grasp').innerText = `${Math.round(v)}%`; });
+      animateSlider('slider-thumb-opp', cfg.opp, v => { state.joints.thumbOpp = v; document.getElementById('val-thumb-opp').innerText = `${Math.round(v)}°`; });
+      animateSlider('slider-thumb-curl', cfg.curl, v => { state.joints.thumbCurl = v; document.getElementById('val-thumb-curl').innerText = `${Math.round(v)}°`; });
+      animateSlider('slider-index', cfg.index, v => { state.joints.index = v; document.getElementById('val-index').innerText = `${Math.round(v)}°`; });
+      animateSlider('slider-middle', cfg.middle, v => { state.joints.middle = v; document.getElementById('val-middle').innerText = `${Math.round(v)}°`; });
+      animateSlider('slider-ringpinky', cfg.ringpinky, v => { state.joints.ringpinky = v; document.getElementById('val-ringpinky').innerText = `${Math.round(v)}°`; });
+    }
+
+    function animateSlider(id, target, updateCb) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const start = parseFloat(el.value);
+      const duration = 350;
+      const startTime = performance.now();
+
+      function step(now) {
+        const elapsed = now - startTime;
+        const p = Math.min(1.0, elapsed / duration);
+        const ease = 0.5 - Math.cos(p * Math.PI) / 2;
+        const val = start + (target - start) * ease;
+        el.value = val;
+        updateCb(val);
+        if (p < 1.0) requestAnimationFrame(step);
+      }
+      requestAnimationFrame(step);
+    }
+
+    function resetJoints() {
+      applyGraspPreset('open');
+    }
+
+    function focusGripperView() {
+      controls.target.set(0.85, 0.1, 0.7);
+      camera.position.set(1.5, 0.6, 3.4);
+    }
+
+    function resetFullBodyView() {
+      controls.target.set(0, 0.5, 0);
+      camera.position.set(0, 1.2, 5.6);
+    }
+
+    function toggleWireframe() {
+      state.wireframe = !state.wireframe;
+      const btn = document.getElementById('btn-wireframe');
+      if (state.wireframe) {
+        btn.classList.add('text-accentCyan', 'border-cyan-400');
+      } else {
+        btn.classList.remove('text-accentCyan', 'border-cyan-400');
+      }
+      scene.traverse(node => {
+        if (node.isMesh && node.material && node.name !== 'targetCylinder') {
+          node.material.wireframe = state.wireframe;
+        }
+      });
+    }
+
+    function switchTab(tab) {
+      document.getElementById('tab-kinematics').classList.toggle('hidden', tab !== 'kinematics');
+      document.getElementById('tab-anatomy').classList.toggle('hidden', tab !== 'anatomy');
+
+      const btnK = document.getElementById('tab-btn-kinematics');
+      const btnA = document.getElementById('tab-btn-anatomy');
+      if (tab === 'kinematics') {
+        btnK.className = 'flex-1 py-3 text-center border-b-2 border-accentCyan text-accentCyan flex items-center justify-center gap-1.5';
+        btnA.className = 'flex-1 py-3 text-center border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center justify-center gap-1.5';
+      } else {
+        btnA.className = 'flex-1 py-3 text-center border-b-2 border-accentCyan text-accentCyan flex items-center justify-center gap-1.5';
+        btnK.className = 'flex-1 py-3 text-center border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center justify-center gap-1.5';
+      }
+    }
+
+    function inspectComponent(key) {
+      const data = anatomyData[key];
+      if (!data) return;
+
+      switchTab('anatomy');
+      document.getElementById('card-title').innerText = data.title;
+      document.getElementById('card-tag').innerText = data.tag;
+      document.getElementById('card-what').innerText = data.what;
+      document.getElementById('card-why').innerText = data.why;
+      document.getElementById('card-specs').innerText = data.specs;
+
+      const card = document.getElementById('inspector-card');
+      card.classList.add('glow-cyan');
+      setTimeout(() => card.classList.remove('glow-cyan'), 600);
+    }
+
+    function onCanvasClick(e) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(mouse, camera);
+      const intersects = raycaster.intersectObjects(scene.children, true);
+
+      for (let hit of intersects) {
+        if (hit.object.userData && hit.object.userData.componentKey) {
+          inspectComponent(hit.object.userData.componentKey);
+          break;
+        }
+      }
+    }
+
+    function attachListeners() {
+      document.getElementById('slider-arm-elevation').addEventListener('input', e => {
+        state.armElevation = parseFloat(e.target.value);
+        document.getElementById('label-arm-elevation').innerText = `${Math.round(state.armElevation)}°`;
+      });
+
+      document.getElementById('slider-arm-abduction').addEventListener('input', e => {
+        state.armAbduction = parseFloat(e.target.value);
+        document.getElementById('label-arm-abduction').innerText = `${Math.round(state.armAbduction)}°`;
+      });
+
+      document.getElementById('slider-explode').addEventListener('input', e => {
+        state.explode = parseFloat(e.target.value);
+        document.getElementById('label-explode').innerText = `${Math.round(state.explode)}%`;
+      });
+
+      document.getElementById('slider-master-grasp').addEventListener('input', e => {
+        state.masterGrasp = parseFloat(e.target.value);
+        document.getElementById('label-master-grasp').innerText = `${Math.round(state.masterGrasp)}%`;
+      });
+
+      document.getElementById('slider-thumb-opp').addEventListener('input', e => {
+        state.joints.thumbOpp = parseFloat(e.target.value);
+        document.getElementById('val-thumb-opp').innerText = `${Math.round(state.joints.thumbOpp)}°`;
+      });
+
+      document.getElementById('slider-thumb-curl').addEventListener('input', e => {
+        state.joints.thumbCurl = parseFloat(e.target.value);
+        document.getElementById('val-thumb-curl').innerText = `${Math.round(state.joints.thumbCurl)}°`;
+      });
+
+      document.getElementById('slider-index').addEventListener('input', e => {
+        state.joints.index = parseFloat(e.target.value);
+        document.getElementById('val-index').innerText = `${Math.round(state.joints.index)}°`;
+      });
+
+      document.getElementById('slider-middle').addEventListener('input', e => {
+        state.joints.middle = parseFloat(e.target.value);
+        document.getElementById('val-middle').innerText = `${Math.round(state.joints.middle)}°`;
+      });
+
+      document.getElementById('slider-ringpinky').addEventListener('input', e => {
+        state.joints.ringpinky = parseFloat(e.target.value);
+        document.getElementById('val-ringpinky').innerText = `${Math.round(state.joints.ringpinky)}°`;
+      });
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      updateKinematics();
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function() {
+      initScene();
+      attachListeners();
+      lucide.createIcons();
+      animate();
+    };
+  </script>
+</body>
+</html>
