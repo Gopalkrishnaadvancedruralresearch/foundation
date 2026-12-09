@@ -1341,19 +1341,19 @@
       <p class="notice-box">Client Own Intel uses the client's own backend for AI. Provider keys stay inside that backend and are never entered here.</p>
     </div>
 
-    <div class="form-group">
+    <div class="form-group" id="loginCallNameGroup">
       <label>How Should I Call You?</label>
       <input type="text" id="loginCallNameInput" placeholder="e.g. Buddy / Venu / Priya" />
     </div>
-    <div class="form-group">
+    <div class="form-group" id="loginGoogleEmailGroup">
       <label>Your Google Email ID (optional — for Drive history)</label>
       <input type="email" id="loginGoogleEmailInput" placeholder="you@gmail.com" />
     </div>
-    <div class="form-group">
+    <div class="form-group" id="loginVoiceGroup">
       <label>Preferred Indian Voice (Male / Female)</label>
       <select id="loginVoiceSelect"><option value="auto">Auto Indian Voice (Role Matched)</option></select>
     </div>
-    <div class="form-group">
+    <div class="form-group" id="loginMotherTongueGroup">
       <label>Mother Tongue</label>
       <select id="loginMotherTongueInput">
         <option value="Telugu">Telugu</option><option value="Hindi">Hindi</option>
@@ -1367,8 +1367,7 @@
     </div>
     <div class="modal-actions">
       <button type="button" class="modal-close-btn" onclick="closeModalById('userLoginModal')">Later</button>
-      <button type="button" class="header-pill-btn" onclick="submitUserLogin(false)">Secure Login</button>
-      <button type="button" class="modal-save-btn" onclick="submitUserLogin(true)">☁️ Login & Drive</button>
+      <button type="button" class="modal-save-btn" id="submitLoginBtn" onclick="submitUserLogin()">Login</button>
     </div>
   </div>
 </div>
@@ -2075,9 +2074,17 @@
     if (identityLabel) identityLabel.textContent = founderMode ? "Founder identity" : "Customer username";
     if (passLabel) passLabel.textContent = founderMode ? "Founder passcode" : "Customer password";
     document.getElementById("rememberThisDevice").disabled = false;
+    // Founder sign-in asks only for the passcode (plus the optional trusted-device choice).
+    // Personal profile and Google Drive settings remain separate optional features.
+    ["loginCallNameGroup", "loginGoogleEmailGroup", "loginVoiceGroup", "loginMotherTongueGroup"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = founderMode ? "none" : "block";
+    });
+    const loginBtn = document.getElementById("submitLoginBtn");
+    if (loginBtn) loginBtn.textContent = founderMode ? "Login" : "Login to Client Account";
   }
 
-  async function submitUserLogin(connectDriveNow = true) {
+  async function submitUserLogin() {
     const status = document.getElementById("loginStatusNotice");
     const mode = document.getElementById("intelligenceModeSelect").value;
     const authBase = SECURE_AUTH_WORKER_BASE;
@@ -2138,9 +2145,8 @@
       setAIModeState(true);
       status.textContent = "Authenticated. Live AI is enabled for this login session.";
       displayQA("Secure Login Successful", mode === "garrf" ? "GARRF Founder intelligence is connected. Your GARRF Buddy RAG and shared fallback RAG are available." : "Client Own Intel is connected. The client's own Worker and shared fallback RAG are available; GARRF private Buddy RAG remains disabled.");
-      if (connectDriveNow && userProfile.googleEmail) {
-        displayQA("Google Drive", "Your account is authenticated. Google Drive connection remains a separate optional step.");
-      }
+      // Google Drive is optional and is connected separately from authentication.
+
     } catch (error) {
       secureSessionToken = "";
       secureSessionRole = "";
@@ -2462,7 +2468,7 @@ $("mic").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecogn
     if (lbl) {
       lbl.innerText = googleDriveAccessToken
         ? `Drive Active (${userProfile.preferredName || "User"})`
-        : (userProfile.loggedIn ? `Logged In (${userProfile.preferredName || "User"})` : "Login & Drive");
+        : (userProfile.loggedIn ? `Logged In (${userProfile.preferredName || "User"})` : "Founder Login");
     }
     const sel = document.getElementById("indianVoiceSelect");
     if (sel && userProfile.voiceId) sel.value = userProfile.voiceId;
@@ -3608,7 +3614,7 @@ ${syncPayload}
   }
 
   function saveAIAccessSettings() {
-    alert("Direct API-key entry and local AI activation are disabled. Configure provider keys inside the authorised Cloudflare Worker/backend. Secure login integration is still pending.");
+    alert("AI provider settings are managed securely by the authorised Cloudflare Worker/backend. Sign in using the Founder Login button; Google Drive history is an optional, separate connection.");
     setAIModeState(false);
     closeModalById("aiKeysModal");
   }
