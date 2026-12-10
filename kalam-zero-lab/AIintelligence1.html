@@ -2089,13 +2089,26 @@
       const loginBody = founderMode
         ? { founderName: "Dr Venu Gopal Madhav Annamdas", password, rememberDevice: document.getElementById("rememberThisDevice").checked }
         : { username, password, rememberDevice: document.getElementById("rememberThisDevice").checked };
-      const response = await fetch(authBase + loginPath, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        cache: "no-store",
-        body: JSON.stringify(loginBody)
-      });
+      const loginController = new AbortController();
+      const loginTimeout = setTimeout(() => loginController.abort(), 20000);
+      let response;
+      try {
+        response = await fetch(authBase + loginPath, {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          cache: "no-store",
+          body: JSON.stringify(loginBody),
+          signal: loginController.signal
+        });
+      } catch (requestError) {
+        if (requestError && requestError.name === "AbortError") {
+          throw new Error("The secure login Worker did not respond within 20 seconds. Please check the Worker status and try once more.");
+        }
+        throw requestError;
+      } finally {
+        clearTimeout(loginTimeout);
+      }
       const data = await response.json().catch(() => ({}));
       if (!response.ok || !data.ok) throw new Error(data.error || "The secure Worker did not accept this login.");
       const expectedRole = mode === "garrf" ? "founder" : "client";
@@ -2121,8 +2134,6 @@
         retainOnlySharedRAGForClientMode();
       } else {
         sessionSecrets.clientWorkerUrl = "";
-        // GARRF's private RAG is loaded only in Founder mode.
-        await loadFolderRAGFile();
       }
       try { localStorage.setItem("garrf_companion_profile_v2", JSON.stringify(userProfile)); } catch (e) {}
       document.getElementById("loginPasswordInput").value = "";
@@ -2130,7 +2141,17 @@
       document.getElementById("loginBtnLabel").textContent = mode === "garrf" ? "GARRF Intel · " + (data.username || username) : "Client Intel · " + (data.username || username);
       setAIModeState(true);
       status.textContent = "Authenticated. Live AI is enabled for this login session.";
-      displayQA("Secure Login Successful", mode === "garrf" ? "GARRF Founder intelligence is connected. Your GARRF Buddy RAG and shared fallback RAG are available." : "Client Own Intel is connected. The client's own Worker and shared fallback RAG are available; GARRF private Buddy RAG remains disabled.");
+      displayQA("Secure Login Successful", mode === "garrf" ? "GARRF Founder login is complete. Private knowledge and Google Drive checks will load separately in the background." : "Client Own Intel is connected. The client's own Worker and shared fallback RAG are available; GARRF private Buddy RAG remains disabled.");
+      // Authentication is complete. Founder-only personal Drive/RAG loading must never block login.
+      if (mode === "garrf") {
+        setTimeout(() => {
+          loadFolderRAGFile().catch(error => {
+            console.warn("Founder private files could not be loaded in the background:", error);
+            const driveBox = document.getElementById("driveStatusBox");
+            if (driveBox) driveBox.innerText = "Founder is logged in. Personal Drive files could not be loaded yet: " + (error.message || "Connection error") + ". You can retry from Google Drive settings.";
+          });
+        }, 0);
+      }
       // Google Drive is optional and is connected separately from authentication.
 
     } catch (error) {
@@ -3363,12 +3384,25 @@ RULES:
     if (intelligenceMode !== "garrf" || secureSessionRole !== "founder") {
       throw new Error("Founder Login is required. Client and Courtesy modes cannot access personal Drive files.");
     }
-    const response = await fetch(SECURE_AUTH_WORKER_BASE + path, {
-      ...options,
-      credentials: "include",
-      cache: "no-store",
-      headers: { ...(options.headers || {}), ...(options.body ? { "Content-Type": "application/json" } : {}) }
-    });
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 12000);
+    let response;
+    try {
+      response = await fetch(SECURE_AUTH_WORKER_BASE + path, {
+        ...options,
+        credentials: "include",
+        cache: "no-store",
+        signal: controller.signal,
+        headers: { ...(options.headers || {}), ...(options.body ? { "Content-Type": "application/json" } : {}) }
+      });
+    } catch (requestError) {
+      if (requestError && requestError.name === "AbortError") {
+        throw new Error("The personal Google Drive service did not respond within 12 seconds. Founder login remains active; retry Drive separately.");
+      }
+      throw requestError;
+    } finally {
+      clearTimeout(timeoutId);
+    }
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || `Secure Worker returned HTTP ${response.status}.`);
     return data;
