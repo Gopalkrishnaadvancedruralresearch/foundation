@@ -978,10 +978,10 @@
       <span>👤 <span id="headerUserName">Friend</span></span>
     </button>
     <button class="header-pill-btn" onclick="openRAGStorageModal()">
-      <span>🧠 GitHub RAG</span>
+      <span>🧠 Knowledge & Memory</span>
     </button>
     <button class="header-pill-btn" id="driveSyncBtn" onclick="openGoogleDriveModal()">
-      <span>☁️ Drive History</span>
+      <span>☁️ Founder Drive</span>
     </button>
     <button class="header-pill-btn" onclick="installCompanionApp()">
       <span>📲 Install</span>
@@ -1262,29 +1262,17 @@
   </div>
 </div>
 
-<!-- Personal Google Drive History Sync Modal -->
+<!-- Founder-private Google Drive connection. OAuth tokens remain on the secure Worker. -->
 <div class="modal-overlay" id="driveModal">
   <div class="modal-card">
-    <h3>☁️ Personal Google Drive History & Memory Sync</h3>
-    <p>All your chat history, names, family details, and learned memory are saved automatically to <strong>your own Google Drive</strong> (<code>garrf_companion_rag_sync.json</code>) so you can continue on any phone or PC.</p>
-
-    <div class="form-group">
-      <label>Your Google Email ID</label>
-      <input type="email" id="driveUserEmail" placeholder="you@gmail.com" />
-    </div>
-
-    <div class="form-group">
-      <label>Google OAuth Web Client ID (Optional if configured in companion_config.json)</label>
-      <input type="text" id="driveClientId" placeholder="1234567890-xxxx.apps.googleusercontent.com" />
-    </div>
-
-    <div class="notice-box" id="driveStatusBox">
-      Status: Not connected yet. Sign in to save and load your chat history in your own Google Drive.
-    </div>
-
+    <h3>☁️ Founder’s Personal Google Drive</h3>
+    <p>This connection is available only after <strong>Founder Login</strong>. Google authorisation and encrypted refresh-token storage are handled by the secure GARRF Worker; this page never receives a Google access token.</p>
+    <div class="notice-box"><strong>Two separate personal files:</strong><br><code>garrf_companion_rag_sync.json</code> — your profile and conversation history.<br><code>buddy_rag_knowledge.json</code> — your Bhagavad Gita knowledge archive. It is kept separate and is never merged into chat history.</div>
+    <div class="notice-box" id="driveStatusBox">Checking Founder Google Drive connection…</div>
     <div class="modal-actions">
-      <button type="button" class="modal-save-btn" onclick="connectAndSyncGoogleDrive('push', false)">☁️ Connect & Save History to Drive</button>
-      <button type="button" class="header-pill-btn" onclick="connectAndSyncGoogleDrive('pull', false)">⬇️ Load History from My Drive</button>
+      <button type="button" class="modal-save-btn" onclick="connectAndSyncGoogleDrive('connect', false)">🔐 Connect Founder Google Drive</button>
+      <button type="button" class="header-pill-btn" onclick="connectAndSyncGoogleDrive('sync', false)">🔄 Sync Personal Files Now</button>
+      <button type="button" class="header-pill-btn" onclick="disconnectGoogleDrive()">Disconnect Google Drive</button>
       <button type="button" class="modal-close-btn" onclick="closeModalById('driveModal')">Close</button>
     </div>
   </div>
@@ -1452,7 +1440,7 @@
   let deferredInstallPrompt = null;
   let allSystemVoices = [];
   let curatedVoiceCatalog = [];
-  let googleDriveAccessToken = "";
+  let googleDriveConnected = false;
   let driveAutoSyncTimer = null;
   let pendingFollowUpType = null;
   let pendingFollowUpPayload = null;
@@ -1560,19 +1548,17 @@
   const SHARED_FALLBACK_RAG_IDS = new Set(ragStore.entries.map(entry => entry.id));
 
   function retainOnlySharedRAGForClientMode() {
-    ragStore.entries = ragStore.entries.filter(entry =>
-      SHARED_FALLBACK_RAG_IDS.has(entry.id) || entry.category === "user_profile"
-    );
+    // Client/Courtesy sessions receive only the built-in shared fallback.
+    // Founder profile entries, private Gita archive entries, episodes and history stay out.
+    ragStore.entries = ragStore.entries.filter(entry => SHARED_FALLBACK_RAG_IDS.has(entry.id));
+    ragStore.episodes = [];
+    ragStore.chatLog = [];
     rebuildRAGVectors();
   }
 
   function retrieveSharedFallbackMatches(queryText, topK = 4) {
     return retrieveTopRAGMatches(queryText, 20)
-      .filter(match =>
-        SHARED_FALLBACK_RAG_IDS.has(match.item.id) ||
-        match.item.category === "user_profile" ||
-        match.source === "episode"
-      )
+      .filter(match => match.source === "knowledge" && SHARED_FALLBACK_RAG_IDS.has(match.item.id))
       .slice(0, topK);
   }
 
@@ -2182,7 +2168,7 @@
     userProfile.intelligenceMode = "";
     userProfile.loggedIn = false;
     sessionSecrets = { accessMode: "founder", founderPasscode: "", personalApiKey: "", customWorkerUrl: "", clientWorkerUrl: "" };
-    googleDriveAccessToken = "";
+    googleDriveConnected = false;
     if (driveAutoSyncTimer) { clearInterval(driveAutoSyncTimer); driveAutoSyncTimer = null; }
     try {
       sessionStorage.removeItem("garrf_companion_session_secrets");
@@ -2381,7 +2367,7 @@ $("mic").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecogn
     } catch (e) {}
 
     // Automatically push updated history to Google Drive in background when connected
-    if (googleDriveAccessToken && userProfile.googleEmail && (userProfile.googleClientId || _defaultGoogleClientId)) {
+    if (googleDriveConnected && intelligenceMode === "garrf" && secureSessionRole === "founder") {
       clearTimeout(driveAutoSyncTimer);
       driveAutoSyncTimer = setTimeout(() => {
         pushHistoryToGoogleDriveSilent();
@@ -2390,25 +2376,39 @@ $("mic").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecogn
   }
 
   async function loadFolderRAGFile() {
-    if (intelligenceMode !== "garrf") return;
+    if (intelligenceMode !== "garrf" || secureSessionRole !== "founder") return;
     try {
-      const resp = await fetch(`${GITHUB_RAG_PATH}?v=${Date.now()}`, { cache: "no-store" });
-      if (resp.ok) {
-        const data = await resp.json();
-        const items = Array.isArray(data) ? data : (data.entries || []);
-        const existingIds = new Set(ragStore.entries.map(x => x.id));
-        for (const it of items) {
-          if (it.id && !existingIds.has(it.id)) {
-            ragStore.entries.push({
-              ...it,
-              _ragTier: "garrf",
-              link: it.link || it.url || ""
-            });
-            garrfRagEntryIds.add(it.id);
-          }
+      const status = await googleWorkerRequest("/google/status", { method: "GET" });
+      googleDriveConnected = !!status.connected;
+      if (!googleDriveConnected) {
+        const box = document.getElementById("driveStatusBox");
+        if (box) box.innerText = "Founder is logged in. Connect the Founder Google Drive to load the private Bhagavad Gita knowledge archive.";
+        return;
+      }
+      const historyResult = await googleWorkerRequest("/google/sync", { method: "GET" });
+      if (historyResult.found && historyResult.data) {
+        const cloudData = historyResult.data;
+        if (Array.isArray(cloudData.ragEntries)) {
+          const profileIds = new Set(ragStore.entries.map(x => x.id));
+          for (const entry of cloudData.ragEntries) if (entry && entry.id && !profileIds.has(entry.id)) ragStore.entries.push(entry);
+        }
+        if (Array.isArray(cloudData.episodes)) ragStore.episodes = cloudData.episodes;
+        if (Array.isArray(cloudData.chatLog)) ragStore.chatLog = cloudData.chatLog;
+      }
+      const result = await googleWorkerRequest("/google/gita-sync", { method: "GET" });
+      if (!result.found || !result.data) { rebuildRAGVectors(); return; }
+      const items = Array.isArray(result.data) ? result.data : (Array.isArray(result.data.entries) ? result.data.entries : []);
+      const existingIds = new Set(ragStore.entries.map(x => x.id));
+      for (const it of items) {
+        if (it && it.id && !existingIds.has(it.id)) {
+          ragStore.entries.push({ ...it, _ragTier: "garrf", link: it.link || it.url || "" });
+          garrfRagEntryIds.add(it.id);
         }
       }
-    } catch (e) {}
+      rebuildRAGVectors();
+    } catch (e) {
+      console.warn("Founder-private Gita archive was not loaded:", e.message);
+    }
   }
 
   async function reloadOnlineGitHubFiles() {
@@ -2466,7 +2466,7 @@ $("mic").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecogn
     document.getElementById("headerUserName").innerText = userProfile.preferredName || "Friend";
     const lbl = document.getElementById("loginBtnLabel");
     if (lbl) {
-      lbl.innerText = googleDriveAccessToken
+      lbl.innerText = googleDriveConnected
         ? `Drive Active (${userProfile.preferredName || "User"})`
         : (userProfile.loggedIn ? `Logged In (${userProfile.preferredName || "User"})` : "Founder Login");
     }
@@ -3134,7 +3134,7 @@ $("mic").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecogn
       else if (userProfile.siblings) familyFollowUp = ` How are your siblings (${userProfile.siblings}) doing lately?`;
     }
 
-    const defaultReply = `I'm listening, ${u}! As your ${userProfile.role}, I've saved what you shared into our memory${googleDriveAccessToken ? " and synced it to your Google Drive" : ""}.${familyFollowUp}`;
+    const defaultReply = `I'm listening, ${u}! As your ${userProfile.role}, I've saved what you shared into our memory${googleDriveConnected ? " and synced it to your Google Drive" : ""}.${familyFollowUp}`;
     displayQA(rawClean, defaultReply);
     botSpeak(defaultReply);
     recordConversationAndMemory(rawClean, defaultReply);
@@ -3224,7 +3224,7 @@ RULES:
       <strong>Online GitHub RAG Entries:</strong> ${ragStore.entries.length} |
       <strong>Episodes:</strong> ${ragStore.episodes.length} |
       <strong>Chat Turns:</strong> ${ragStore.chatLog.length} |
-      <strong>Google Drive Sync:</strong> ${googleDriveAccessToken ? "Connected ✅" : "Not connected"}
+      <strong>Google Drive Sync:</strong> ${googleDriveConnected ? "Connected ✅" : "Not connected"}
     `;
     document.getElementById("ragModal").style.display = "flex";
   }
@@ -3356,157 +3356,171 @@ RULES:
   }
 
   // =========================================================================
-  // 13. PERSONAL GOOGLE DRIVE HISTORY & MEMORY SYNC (AUTO + MANUAL)
+  // 13. FOUNDER-ONLY GOOGLE DRIVE SYNC THROUGH THE SECURE WORKER
+  // Google OAuth tokens never enter browser JavaScript.
   // =========================================================================
+  async function googleWorkerRequest(path, options = {}) {
+    if (intelligenceMode !== "garrf" || secureSessionRole !== "founder") {
+      throw new Error("Founder Login is required. Client and Courtesy modes cannot access personal Drive files.");
+    }
+    const response = await fetch(SECURE_AUTH_WORKER_BASE + path, {
+      ...options,
+      credentials: "include",
+      cache: "no-store",
+      headers: { ...(options.headers || {}), ...(options.body ? { "Content-Type": "application/json" } : {}) }
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || `Secure Worker returned HTTP ${response.status}.`);
+    return data;
+  }
+
+  function founderHistoryPayload() {
+    return {
+      userProfile,
+      ragEntries: ragStore.entries.filter(e => e.category === "user_profile").map(({ _vec, ...rest }) => rest),
+      episodes: ragStore.episodes.slice(-1000).map(({ _vec, ...rest }) => rest),
+      chatLog: ragStore.chatLog.slice(-500)
+    };
+  }
+
+  async function refreshGoogleDriveStatus() {
+    const box = document.getElementById("driveStatusBox");
+    if (!box) return;
+    try {
+      const status = await googleWorkerRequest("/google/status", { method: "GET" });
+      googleDriveConnected = !!status.connected;
+      box.innerText = googleDriveConnected
+        ? `Connected to ${status.email || "the Founder Google account"}. Your two personal files remain separate and Founder-only.`
+        : "Not connected. Use Connect Founder Google Drive to authorise the verified Founder account.";
+      const btn = document.getElementById("driveSyncBtn");
+      if (btn) btn.classList.toggle("drive-connected", googleDriveConnected);
+    } catch (e) {
+      googleDriveConnected = false;
+      box.innerText = `Drive status: ${e.message}`;
+    }
+  }
+
   function openGoogleDriveModal() {
-    document.getElementById("driveUserEmail").value = userProfile.googleEmail || "";
-    document.getElementById("driveClientId").value = userProfile.googleClientId || _defaultGoogleClientId || "";
+    const box = document.getElementById("driveStatusBox");
+    if (intelligenceMode !== "garrf" || secureSessionRole !== "founder") {
+      if (box) box.innerText = "Founder Login is required. Client and Courtesy sessions cannot access Founder personal files.";
+    } else {
+      refreshGoogleDriveStatus();
+    }
     document.getElementById("driveModal").style.display = "flex";
   }
 
-  function loadGoogleIdentityScript() {
-    return new Promise((resolve, reject) => {
-      if (window.google && window.google.accounts && window.google.accounts.oauth2) return resolve();
-      const s = document.createElement("script");
-      s.src = "https://accounts.google.com/gsi/client";
-      s.onload = resolve;
-      s.onerror = () => reject(new Error("Could not load Google Identity Services script."));
-      document.head.appendChild(s);
-    });
-  }
-
   async function pushHistoryToGoogleDriveSilent() {
-    if (!googleDriveAccessToken || !userProfile.googleEmail) return;
+    if (!googleDriveConnected || intelligenceMode !== "garrf" || secureSessionRole !== "founder") return;
     try {
-      const searchRes = await fetch(
-        "https://www.googleapis.com/drive/v3/files?q=" + encodeURIComponent("name='garrf_companion_rag_sync.json' and trashed=false") + "&fields=files(id,name)",
-        { headers: { Authorization: `Bearer ${googleDriveAccessToken}` } }
-      );
-      if (!searchRes.ok) return;
-      const searchData = await searchRes.json();
-      const existingFile = (searchData.files && searchData.files[0]) || null;
-
-      const syncPayload = JSON.stringify({
-        syncedAt: new Date().toISOString(),
-        ownerEmail: userProfile.googleEmail,
-        userProfile,
-        ragEntries: ragStore.entries.filter(e => e.category === "user_profile").map(({ _vec, ...rest }) => rest),
-        episodes: ragStore.episodes.map(({ _vec, ...rest }) => rest),
-        chatLog: ragStore.chatLog.slice(-500)
-      }, null, 2);
-
-      const boundary = "garrf_sync_boundary_2026";
-      const metadata = { name: "garrf_companion_rag_sync.json", mimeType: "application/json" };
-      const multipartBody =
-        `--${boundary}
-Content-Type: application/json; charset=UTF-8
-
-${JSON.stringify(metadata)}
-` +
-        `--${boundary}
-Content-Type: application/json
-
-${syncPayload}
---${boundary}--`;
-
-      const uploadUrl = existingFile
-        ? `https://www.googleapis.com/upload/drive/v3/files/${existingFile.id}?uploadType=multipart`
-        : "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart";
-
-      await fetch(uploadUrl, {
-        method: existingFile ? "PATCH" : "POST",
-        headers: {
-          Authorization: `Bearer ${googleDriveAccessToken}`,
-          "Content-Type": `multipart/related; boundary=${boundary}`
-        },
-        body: multipartBody
-      });
-    } catch (e) {}
+      await googleWorkerRequest("/google/sync", { method: "POST", body: JSON.stringify(founderHistoryPayload()) });
+    } catch (e) {
+      const box = document.getElementById("driveStatusBox");
+      if (box) box.innerText = `History sync failed: ${e.message}`;
+    }
   }
 
-  async function connectAndSyncGoogleDrive(direction = "auto_merge", fromLoginModal = false) {
-    const email = (document.getElementById("driveUserEmail").value || userProfile.googleEmail || "").trim();
-    const clientId = (document.getElementById("driveClientId").value || userProfile.googleClientId || _defaultGoogleClientId || "").trim();
-    const statusBox = document.getElementById("driveStatusBox");
+  async function loadFounderHistoryFromDrive() {
+    const result = await googleWorkerRequest("/google/sync", { method: "GET" });
+    if (!result.found || !result.data) return false;
+    const cloudData = result.data;
+    if (cloudData.userProfile && typeof cloudData.userProfile === "object") {
+      const keepLocalName = userProfile.preferredName;
+      userProfile = { ...cloudData.userProfile, ...userProfile,
+        preferredName: keepLocalName || cloudData.userProfile.preferredName };
+    }
+    if (Array.isArray(cloudData.ragEntries)) {
+      const ids = new Set(ragStore.entries.map(x => x.id));
+      for (const item of cloudData.ragEntries) if (item && item.id && !ids.has(item.id)) ragStore.entries.push(item);
+    }
+    if (Array.isArray(cloudData.episodes)) ragStore.episodes = cloudData.episodes;
+    if (Array.isArray(cloudData.chatLog)) ragStore.chatLog = cloudData.chatLog;
+    rebuildRAGVectors();
+    return true;
+  }
 
-    if (!email) {
-      alert("Please enter your Google Email ID so I know which Google Drive to save your history into.");
+  async function syncBhagavadGitaArchive() {
+    // First try the already-private Drive copy.
+    let result = await googleWorkerRequest("/google/gita-sync", { method: "GET" });
+    if (!result.found) {
+      // One-time migration of the existing JSON source into the Founder-private Drive file.
+      // This is fetched only after Founder authentication and is never loaded in Client/Courtesy mode.
+      const source = await fetch(`${GITHUB_RAG_PATH}?v=${Date.now()}`, { cache: "no-store" });
+      if (!source.ok) throw new Error("The existing Bhagavad Gita JSON source could not be reached for its first private migration.");
+      const parsed = await source.json();
+      const privatePayload = Array.isArray(parsed) ? { entries: parsed } : parsed;
+      if (!privatePayload || typeof privatePayload !== "object") throw new Error("The Bhagavad Gita JSON source has an unsupported format.");
+      await googleWorkerRequest("/google/gita-sync", { method: "POST", body: JSON.stringify(privatePayload) });
+      result = await googleWorkerRequest("/google/gita-sync", { method: "GET" });
+    }
+    const items = Array.isArray(result.data) ? result.data : (Array.isArray(result.data?.entries) ? result.data.entries : []);
+    const existingIds = new Set(ragStore.entries.map(x => x.id));
+    for (const item of items) {
+      if (item && item.id && !existingIds.has(item.id)) {
+        ragStore.entries.push({ ...item, _ragTier: "garrf", link: item.link || item.url || "" });
+        garrfRagEntryIds.add(item.id);
+      }
+    }
+    rebuildRAGVectors();
+    return items.length;
+  }
+
+  async function connectAndSyncGoogleDrive(direction = "sync", fromLoginModal = false) {
+    const box = document.getElementById("driveStatusBox");
+    if (intelligenceMode !== "garrf" || secureSessionRole !== "founder") {
+      if (box) box.innerText = "Please sign in using Founder Login first. Personal Google Drive is disabled in Client and Courtesy modes.";
       return;
     }
-    if (!clientId) {
-      alert("Please enter your Google OAuth Web Client ID (or add googleClientId in companion_config.json on GitHub).");
-      return;
-    }
-
-    userProfile.googleEmail = email;
-    userProfile.googleClientId = clientId;
-    persistAllLocalState();
-
     try {
-      statusBox.innerText = "Requesting permission to save & load history in your personal Google Drive...";
-      await loadGoogleIdentityScript();
-
-      const token = await new Promise((resolve, reject) => {
-        const tokenClient = window.google.accounts.oauth2.initTokenClient({
-          client_id: clientId,
-          scope: "https://www.googleapis.com/auth/drive.file",
-          hint: email,
-          callback: (resp) => {
-            if (resp.error) reject(new Error(resp.error));
-            else resolve(resp.access_token);
-          }
-        });
-        tokenClient.requestAccessToken({ prompt: "consent" });
-      });
-
-      googleDriveAccessToken = token;
-      document.getElementById("driveSyncBtn").classList.add("drive-connected");
-
-      const searchRes = await fetch(
-        "https://www.googleapis.com/drive/v3/files?q=" + encodeURIComponent("name='garrf_companion_rag_sync.json' and trashed=false") + "&fields=files(id,name,modifiedTime)",
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      const searchData = await searchRes.json();
-      const existingFile = (searchData.files && searchData.files[0]) || null;
-
-      if ((direction === "pull" || direction === "auto_merge") && existingFile) {
-        const fileRes = await fetch(`https://www.googleapis.com/drive/v3/files/${existingFile.id}?alt=media`, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
-        const cloudData = await fileRes.json();
-        if (cloudData.userProfile) {
-          const keepLocalName = userProfile.preferredName;
-          userProfile = { ...cloudData.userProfile, ...userProfile, preferredName: keepLocalName || cloudData.userProfile.preferredName, driveFileId: existingFile.id };
-        }
-        if (Array.isArray(cloudData.ragEntries)) {
-          const ids = new Set(ragStore.entries.map(x => x.id));
-          for (const it of cloudData.ragEntries) if (!ids.has(it.id)) ragStore.entries.push(it);
-        }
-        if (Array.isArray(cloudData.episodes) && cloudData.episodes.length > ragStore.episodes.length) {
-          ragStore.episodes = cloudData.episodes;
-        }
-        if (Array.isArray(cloudData.chatLog) && cloudData.chatLog.length > ragStore.chatLog.length) {
-          ragStore.chatLog = cloudData.chatLog;
-        }
-        rebuildRAGVectors();
-      } else if (direction === "pull" && !existingFile) {
-        statusBox.innerText = "No history file found in your Drive yet. Saving current session now!";
+      if (direction === "connect") {
+        if (box) box.innerText = "Opening secure Google authorisation. Sign in with the verified Founder Google account in the new tab.";
+        const authTab = window.open("about:blank", "_blank");
+        const start = await googleWorkerRequest("/google/oauth/start", { method: "GET" });
+        if (!start.authorizationUrl) throw new Error("The secure Worker did not return a Google authorisation link.");
+        if (authTab) authTab.location.href = start.authorizationUrl;
+        else window.location.href = start.authorizationUrl;
+        return;
       }
+      if (box) box.innerText = "Checking secure Google Drive connection…";
+      const status = await googleWorkerRequest("/google/status", { method: "GET" });
+      googleDriveConnected = !!status.connected;
+      if (!googleDriveConnected) throw new Error("Google Drive is not connected yet. Choose Connect Founder Google Drive first.");
 
-      if (direction === "push" || direction === "auto_merge") {
-        await pushHistoryToGoogleDriveSilent();
+      if (direction === "pull") {
+        const loaded = await loadFounderHistoryFromDrive();
+        if (!loaded) throw new Error("No personal conversation-history file was found in Drive yet.");
+      } else if (direction === "push") {
+        await googleWorkerRequest("/google/sync", { method: "POST", body: JSON.stringify(founderHistoryPayload()) });
+      } else {
+        const loaded = await loadFounderHistoryFromDrive();
+        if (!loaded) await googleWorkerRequest("/google/sync", { method: "POST", body: JSON.stringify(founderHistoryPayload()) });
       }
-
+      const gitaCount = await syncBhagavadGitaArchive();
       persistAllLocalState();
       applyProfileToUI();
-      statusBox.innerText = `✅ Connected to ${email}'s Google Drive! All chat history and memory are synced automatically.`;
-      const confirmMsg = fromLoginModal
-        ? `Welcome ${userProfile.preferredName}! Logged in and connected to ${email}'s Google Drive—all your chat history will save there automatically!`
-        : `Synced your chat history and profile with ${email}'s personal Google Drive!`;
-      displayQA("Google Drive History Synced", confirmMsg);
-      botSpeak(confirmMsg);
+      await refreshGoogleDriveStatus();
+      if (box) box.innerText = `Secure Drive sync completed. Conversation history and Bhagavad Gita archive are stored as two separate Founder-private files. ${gitaCount} Gita knowledge entries are available in this session.`;
+      displayQA("Founder Google Drive", "Your personal conversation history and Bhagavad Gita knowledge archive have been handled as two separate Founder-only files.");
     } catch (err) {
-      statusBox.innerText = `⚠️ Drive Notice: ${err.message}`;
+      if (box) box.innerText = `Google Drive action not completed: ${err.message}`;
+    }
+  }
+
+  async function disconnectGoogleDrive() {
+    const box = document.getElementById("driveStatusBox");
+    if (intelligenceMode !== "garrf" || secureSessionRole !== "founder") {
+      if (box) box.innerText = "Founder Login is required to disconnect this personal connection.";
+      return;
+    }
+    if (!confirm("Disconnect Charan Das from the Founder Google Drive? This removes the saved connection from the GARRF Worker but does not delete files in Google Drive.")) return;
+    try {
+      await googleWorkerRequest("/google/disconnect", { method: "POST" });
+      googleDriveConnected = false;
+      const btn = document.getElementById("driveSyncBtn");
+      if (btn) btn.classList.remove("drive-connected");
+      if (box) box.innerText = "Disconnected. Your two files remain in Google Drive and have not been deleted.";
+    } catch (e) {
+      if (box) box.innerText = `Disconnect failed: ${e.message}`;
     }
   }
 
