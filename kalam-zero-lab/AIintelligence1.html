@@ -1351,7 +1351,7 @@
       </select>
     </div>
     <div class="notice-box" id="loginStatusNotice">
-      Shared offline fallback RAG remains available in both modes. GARRF Buddy RAG loads only after verified Founder login. Secure sessions use an HttpOnly cookie; the browser JavaScript cannot read the session credential.
+      Shared offline fallback RAG remains available in both modes. Empty starter JSON files are allowed and will be initialised safely; they do not prevent login. GARRF personal files load only after verified Founder login. Secure sessions use an HttpOnly cookie; the browser JavaScript cannot read the session credential.
     </div>
     <div class="modal-actions">
       <button type="button" class="modal-close-btn" onclick="closeModalById('userLoginModal')">Later</button>
@@ -1397,6 +1397,22 @@
   const GITHUB_LOGO_PATH = "./logo.jpeg";
   const GARRF_IDENTITY = Object.freeze({ organization: "Gopalkrishna Advanced Rural Research Foundation (GARRF)", origin: "Made in India", developer: "Dr. Annamdas Venu Gopal Madhav", copyright: "Proprietary Product — Copyright © Dr. Annamdas Venu Gopal Madhav", website: "https://garrf.in" });
 
+  // Empty starter JSON files are valid empty states, not fatal application errors.
+  // This helper also prevents an empty GitHub file from throwing during response.json().
+  async function readJsonOrFallback(response, fallbackValue, label = "JSON file") {
+    const raw = await response.text();
+    if (!raw || !raw.trim()) {
+      console.info(`${label} is empty; using its safe initial state.`);
+      return fallbackValue;
+    }
+    try {
+      return JSON.parse(raw);
+    } catch (error) {
+      console.warn(`${label} contains invalid JSON; using its safe initial state.`, error);
+      return fallbackValue;
+    }
+  }
+
   let _externalWorkerEndpoint = "";
   let _defaultGoogleClientId = "";
   let intelligenceMode = "";
@@ -1412,7 +1428,7 @@
     try {
       const resp = await fetch(`${GITHUB_CONFIG_PATH}?v=${Date.now()}`, { cache: "no-store" });
       if (resp.ok) {
-        const cfg = await resp.json();
+        const cfg = await readJsonOrFallback(resp, {}, "charandas_secure_config.json");
         if (cfg && typeof cfg.workerUrl === "string") {
           _externalWorkerEndpoint = cfg.workerUrl.trim();
         }
@@ -2095,6 +2111,7 @@
       try {
         response = await fetch(authBase + loginPath, {
           method: "POST",
+          mode: "cors",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
           cache: "no-store",
@@ -2103,7 +2120,10 @@
         });
       } catch (requestError) {
         if (requestError && requestError.name === "AbortError") {
-          throw new Error("The secure login Worker did not respond within 20 seconds. Please check the Worker status and try once more.");
+          throw new Error("The secure login Worker did not respond within 20 seconds. Check that the Worker is online.");
+        }
+        if (requestError instanceof TypeError && /fetch/i.test(requestError.message || "")) {
+          throw new Error("The browser could not reach the secure login Worker. This is usually a CORS/origin or network issue, not an empty JSON-file issue. In Cloudflare, check that ALLOWED_ORIGINS is a Production Variable set to https://garrf.in,https://www.garrf.in, then reload this page. Do not keep retrying the passcode until this connection issue is fixed.");
         }
         throw requestError;
       } finally {
@@ -3480,10 +3500,19 @@ RULES:
       // One-time migration of the existing JSON source into the Founder-private Drive file.
       // This is fetched only after Founder authentication and is never loaded in Client/Courtesy mode.
       const source = await fetch(`${GITHUB_RAG_PATH}?v=${Date.now()}`, { cache: "no-store" });
-      if (!source.ok) throw new Error("The existing Bhagavad Gita JSON source could not be reached for its first private migration.");
-      const parsed = await source.json();
+      // A missing/empty starter file means there are currently zero imported Gita entries.
+      // Initialise the private archive as an empty, valid structure; do not block Founder login.
+      let parsed = {};
+      if (source.ok) {
+        parsed = await readJsonOrFallback(source, { entries: [] }, "buddy_rag_knowledge.json");
+      } else if (source.status !== 404) {
+        throw new Error("The Bhagavad Gita starter file could not be reached (HTTP " + source.status + "). Retry the archive sync later.");
+      }
       const privatePayload = Array.isArray(parsed) ? { entries: parsed } : parsed;
       if (!privatePayload || typeof privatePayload !== "object") throw new Error("The Bhagavad Gita JSON source has an unsupported format.");
+      if (!Array.isArray(privatePayload.entries)) privatePayload.entries = [];
+      privatePayload.schemaVersion = privatePayload.schemaVersion || 1;
+      privatePayload.initialized = true;
       await googleWorkerRequest("/google/gita-sync", { method: "POST", body: JSON.stringify(privatePayload) });
       result = await googleWorkerRequest("/google/gita-sync", { method: "GET" });
     }
