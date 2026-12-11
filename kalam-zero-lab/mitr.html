@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<!-- GARRF Charan Das HTML revision: permanent attribution + logged-out startup; not connected to new Worker yet. -->
+<!-- GARRF Charan Das v8.4: automatic online-research frontend + source-linked unified chat history. Uses existing secure Cloudflare Worker. -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="theme-color" content="#0b1528" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -14,7 +14,7 @@
 <link id="dynamicFavicon" rel="icon" type="image/png" />
 <link id="dynamicAppleIcon" rel="apple-touch-icon" />
 <link id="pwaManifestLink" rel="manifest" />
-<title>Charan Das v8.3 — Buddy Faces & Forms | GARRF AI Companion</title>
+<title>Charan Das v8.4 — Buddy + Automatic Research | GARRF AI Companion</title>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Nunito:wght@600;800&family=JetBrains+Mono:wght@600;800&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -1340,6 +1340,13 @@ body.garrf-buddy-speaking .bot-head.mitr-recreated-head .bot-smile{
       <span class="re-tag">Re)</span> <span id="replyText">Namaste! I am Charan Das, a GARRF-origin AI companion made in India. You start logged out. Choose an intelligence mode to connect; shared offline fallback knowledge remains available.</span>
     </div>
     <div class="action-links-row" id="dialogueLinksRow"></div>
+    <div style="display:flex;justify-content:flex-end;margin-top:8px;gap:8px;flex-wrap:wrap">
+      <button type="button" class="header-pill-btn" id="buddyHistoryToggle" onclick="toggleBuddyHistory()">🗂️ Conversation & Research History</button>
+    </div>
+    <section id="buddyHistoryPanel" hidden style="margin-top:12px;padding:14px;border:1px solid rgba(103,232,249,.35);border-radius:14px;background:rgba(3,12,25,.88);max-height:360px;overflow:auto;text-align:left">
+      <h3 style="color:#8fe4ff;margin-bottom:10px">Your Buddy Conversation & Research History</h3>
+      <div id="buddyHistoryItems"></div>
+    </section>
   </div>
 
   <!-- Input Bar + Submit Button -->
@@ -3071,23 +3078,44 @@ $("mic").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecogn
   function displayQA(question, answer, links = []) {
     document.getElementById("queryText").innerText = question;
     document.getElementById("replyText").innerText = answer;
-
     const linksRow = document.getElementById("dialogueLinksRow");
     linksRow.innerHTML = "";
     for (const lnk of links) {
+      if (!lnk || !/^https?:\/\//i.test(String(lnk.url || ""))) continue;
       const a = document.createElement("a");
-      a.href = lnk.url;
-      a.target = "_blank";
-      a.rel = "noopener noreferrer";
-      a.className = "resource-link-pill";
-      a.textContent = lnk.label;
+      a.href = lnk.url; a.target = "_blank"; a.rel = "noopener noreferrer";
+      a.className = "resource-link-pill"; a.textContent = lnk.label || "External source";
       linksRow.appendChild(a);
     }
   }
 
-  function recordConversationAndMemory(userText, botReply) {
+  function escapeBuddyHistoryText(value) {
+    return String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+  }
+
+  function toggleBuddyHistory() {
+    const panel = document.getElementById("buddyHistoryPanel");
+    if (!panel) return;
+    panel.hidden = !panel.hidden;
+    if (!panel.hidden) renderBuddyHistory();
+  }
+
+  function renderBuddyHistory() {
+    const host = document.getElementById("buddyHistoryItems");
+    if (!host) return;
+    const rows = (ragStore.chatLog || []).slice(-100).reverse();
+    if (!rows.length) { host.textContent = "No saved conversations yet."; return; }
+    host.innerHTML = rows.map(item => {
+      const when = item.timestamp ? new Date(item.timestamp).toLocaleString() : "Saved conversation";
+      const sources = Array.isArray(item.sources) ? item.sources : [];
+      const links = sources.filter(x => x && /^https?:\/\//i.test(String(x.url || ""))).map(x => `<a href="${escapeBuddyHistoryText(x.url)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin:5px 6px 0 0;color:#8fe4ff">${escapeBuddyHistoryText(x.title || "External source")}</a>`).join("");
+      return `<article style="padding:10px 0;border-bottom:1px solid rgba(150,190,210,.18)"><small style="color:#9fb9ca">${escapeBuddyHistoryText(when)}</small><p style="margin:5px 0;color:#ffe3a3"><b>You:</b> ${escapeBuddyHistoryText(item.user)}</p><p style="margin:4px 0;white-space:pre-wrap"><b>Charan Das:</b> ${escapeBuddyHistoryText(item.reply)}</p>${links ? `<div><small style="color:#9fb9ca">External research sources:</small><br>${links}</div>` : ""}</article>`;
+    }).join("");
+  }
+
+  function recordConversationAndMemory(userText, botReply, sources = []) {
     const nowIso = new Date().toISOString();
-    ragStore.chatLog.push({ timestamp: nowIso, persona: userProfile.role, user: userText, reply: botReply });
+    ragStore.chatLog.push({ timestamp: nowIso, persona: userProfile.role, user: userText, reply: botReply, sources: Array.isArray(sources) ? sources.slice(0,8) : [] });
 
     if (userText.length > 22 || /(yesterday|girlfriend|boyfriend|cheated|boss|company|father|mother|sister|brother|crying|sad)/i.test(userText)) {
       ragStore.episodes.push({
@@ -3109,6 +3137,13 @@ $("mic").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecogn
     const rawClean = rawText.trim();
     const q = rawClean.toLowerCase().replace(/[\?\.\,\!\:\;"]/g, " ").replace(/\s+/g, " ").trim();
     const u = userProfile.preferredName || "buddy";
+
+    if (/\b(show|open|display|view)\b.*\b(history|previous chats|past conversations|research sources|search history)\b|\b(history|research history)\b.*\b(show|open|display|view)\b/i.test(rawClean)) {
+      const panel = document.getElementById("buddyHistoryPanel");
+      if (panel) { panel.hidden = false; renderBuddyHistory(); panel.scrollIntoView({behavior:"smooth",block:"nearest"}); }
+      const historyReply = `Of course, ${u}. I have opened our saved conversation history. External research links are attached to the answers where I used online sources.`;
+      displayQA(rawClean, historyReply); botSpeak(historyReply); return;
+    }
 
     if (pendingFollowUpType === "buddy_question" && pendingFollowUpPayload) {
       const key = pendingFollowUpPayload;
@@ -3323,21 +3358,28 @@ $("mic").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecogn
     const ragMatches = retrieveTopRAGMatches(rawClean, 4);
 
     if (aiModeEnabled) {
-      displayQA(rawClean, `⚡ ${userProfile.personaName || "Buddy"} is thinking with GitHub RAG context...`);
+      displayQA(rawClean, `💬 ${userProfile.personaName || "Buddy"} is with you. I’m checking reliable online sources where useful, then I’ll explain the answer.`);
       wiggleBot();
-      const aiRes = await queryAugmentedLLM(rawClean, ragMatches);
+      let research = { ok:false, results:[], error:"Online research route is not available." };
+      try { research = await automaticBuddyResearch(rawClean); } catch (e) { research = {ok:false,results:[],error:e.message}; }
+      const aiRes = await queryAugmentedLLM(rawClean, ragMatches, research.results || []);
       if (aiRes.ok) {
-        displayQA(rawClean, aiRes.text);
+        const sourceLinks = (research.results || []).map(x => ({label:x.title || x.domain || "External source",url:x.url}));
+        const answerText = research.results?.length
+          ? `${aiRes.text}\n\nI found supporting information from external sources. The links are attached below and saved with this conversation.`
+          : `${aiRes.text}${research.ok ? "\n\nI checked online sources but did not find a sufficiently relevant result." : "\n\nI could not complete the online source lookup this time, so this answer is based on my available knowledge rather than verified live research."}`;
+        displayQA(rawClean, answerText, sourceLinks);
         botSpeak(aiRes.text);
-        recordConversationAndMemory(rawClean, aiRes.text);
+        recordConversationAndMemory(rawClean, answerText, sourceLinks);
         return;
       } else {
         const fallbackMatches = retrieveSharedFallbackMatches(rawClean, 4);
         const fallback = fallbackMatches.length > 0
-          ? `⚠️ Live intelligence is unavailable (${aiRes.error}). Shared offline fallback RAG: ${fallbackMatches[0].item.text || fallbackMatches[0].item.summary}`
-          : `⚠️ Live intelligence is unavailable (${aiRes.error}). I could not find a sufficiently relevant item in the shared offline fallback RAG, so I will not invent an answer.`;
+          ? `I’m sorry, ${u}. My live intelligence service could not complete this answer (${aiRes.error}). The closest GARRF reference I have is: ${fallbackMatches[0].item.text || fallbackMatches[0].item.summary}`
+          : `I’m sorry, ${u}. I couldn’t reach the live intelligence service (${aiRes.error}), and I don’t have verified information to answer confidently. I won’t pretend I searched successfully.`;
         displayQA(rawClean, fallback);
         botSpeak(fallback);
+        recordConversationAndMemory(rawClean, fallback);
         return;
       }
     }
@@ -3395,13 +3437,41 @@ PERMANENT GARRF ORIGIN & ATTRIBUTION:
 - If asked who developed or originated this companion, accurately identify GARRF and its developer; do not claim the client created the original Charan Das product.
 
 RULES:
-- Speak naturally like a real Indian ${userProfile.role}.
+- Speak naturally like a real Indian ${userProfile.role}; you are the user's Buddy first, not a search-engine operator.
+- For factual questions, use supplied online research results automatically; never ask the user for permission to search or tell them to search themselves.
+- If online research was used, explain the answer first and let the interface display source links. Do not make the user open or read the links to get the answer.
 - Remember past stories/episodes and follow up empathetically.
 - If the user uses harsh/F-words out of frustration, respond with calm, witty attitude without preaching.`;
   }
 
-  async function queryAugmentedLLM(userQuestion, ragMatches) {
-    const sysPrompt = buildMasterSystemPrompt(ragMatches);
+  async function automaticBuddyResearch(query) {
+    // Search keys remain in Cloudflare Worker secrets. The page only calls the authenticated Worker route.
+    if (!userProfile.loggedIn || !secureAuthBaseUrl) throw new Error("Please sign in before using live online research.");
+    let base = secureAuthBaseUrl;
+    if (intelligenceMode !== "garrf") {
+      base = (sessionSecrets.clientWorkerUrl || userProfile.clientWorkerUrl || "").replace(/\/$/, "");
+      if (!base) throw new Error("Client research endpoint is not configured.");
+    }
+    const response = await fetch(base.replace(/\/$/, "") + "/search", {
+      method:"POST", credentials:intelligenceMode === "garrf" ? "include" : "omit",
+      headers:{"Content-Type":"application/json"}, cache:"no-store",
+      body:JSON.stringify({query, maxResults:5, purpose:"answer_user_question"})
+    });
+    const data = await response.json().catch(()=>({}));
+    if (!response.ok || data.error) throw new Error(data.error || `Online research HTTP ${response.status}`);
+    const raw = Array.isArray(data.results) ? data.results : (Array.isArray(data.sources) ? data.sources : []);
+    const results = raw.map(x=>({title:String(x.title||x.name||x.url||"External source"),url:String(x.url||x.link||""),snippet:String(x.snippet||x.description||x.content||"").slice(0,1800),domain:String(x.domain||"")})).filter(x=>/^https?:\/\//i.test(x.url)).slice(0,5);
+    return {ok:true,results};
+  }
+
+  async function queryAugmentedLLM(userQuestion, ragMatches, researchResults = []) {
+    let sysPrompt = buildMasterSystemPrompt(ragMatches);
+    if (researchResults.length) {
+      const externalContext = researchResults.map((x,i)=>`[WEB ${i+1}] ${x.title}\nURL: ${x.url}\n${x.snippet}`).join("\n\n");
+      sysPrompt += `\n\nAUTOMATIC ONLINE RESEARCH RESULTS (retrieved for the user's current question):\n${externalContext}\n\nUse these results to answer directly in your own words. Do not ask the user to search. Distinguish established facts from uncertainty. Never invent details. The UI will attach the original source links to the answer.`;
+    } else {
+      sysPrompt += "\n\nONLINE RESEARCH NOTE: No verified web results were supplied. Answer from reliable knowledge if you can; if uncertain, say so plainly. Never claim you searched or cite sources that were not supplied.";
+    }
     const recentTurns = ragStore.chatLog.slice(-6).flatMap(t => [
       { role: "user", content: t.user },
       { role: "assistant", content: t.reply }
