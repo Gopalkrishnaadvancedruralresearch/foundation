@@ -3328,7 +3328,7 @@ $("mic").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecogn
       wiggleBot();
       const aiRes = await queryAugmentedLLM(rawClean, ragMatches);
       if (aiRes.ok) {
-        displayQA(rawClean, aiRes.text);
+        displayQA(rawClean, aiRes.text, aiRes.sources || []);
         botSpeak(aiRes.text);
         recordConversationAndMemory(rawClean, aiRes.text);
         return;
@@ -3434,7 +3434,8 @@ RULES:
       if (!res.ok || data.error) throw new Error(data.error || `Service HTTP ${res.status}`);
       const answer = (data.reply || data.text || "").trim();
       if (!answer) throw new Error("The intelligence endpoint returned no answer.");
-      return { ok: true, text: answer };
+      const sources = Array.isArray(data.sources) ? data.sources.filter(x => x && /^https:\/\//i.test(String(x.url || ""))).slice(0, 6).map((x, i) => ({ label: `Source ${i + 1}: ${String(x.title || "Open source").slice(0, 90)}`, url: x.url })) : [];
+      return { ok: true, text: answer, sources, liveResearch: data.liveResearch || null };
     } catch (err) {
       return { ok: false, error: err.message };
     }
