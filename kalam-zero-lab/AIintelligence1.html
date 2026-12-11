@@ -1190,6 +1190,7 @@ body.garrf-buddy-speaking .bot-head.mitr-recreated-head .bot-smile{
     <button class="header-pill-btn" id="userLoginBtn" onclick="openUserLoginModal()">
       <span>🔐 <span id="loginBtnLabel">Login (Only for Founder : Dr Venu Gopal Madhav Annamdas)</span></span>
     </button>
+    <button class="header-pill-btn" id="founderMeetingToggleBtn" type="button" onclick="toggleFounderMeetingPanel()" style="display:none;">🎙️ Founder Meeting</button>
     <button class="header-pill-btn" id="logoutBtn" onclick="logoutCompanion()" aria-label="Logout or confirm logged-out state" style="display:inline-flex;">↪ Logout</button>
     <button class="header-pill-btn" onclick="openProfileModal()">
       <span>👤 <span id="headerUserName">Friend</span></span>
@@ -2470,7 +2471,7 @@ body.garrf-buddy-speaking .bot-head.mitr-recreated-head .bot-smile{
 .garrf-robot-origin{position:fixed;left:8px;right:8px;bottom:5px;text-align:center;z-index:20;font:700 10px/1.4 Arial,sans-serif;color:#b9d7e2;text-shadow:0 1px 4px #000;pointer-events:none}
 </style>
 <style id="founder-meeting-assistant-css">
-.meeting-assistant{max-width:1100px;margin:22px auto;padding:20px;border:1px solid rgba(74,164,190,.35);border-radius:20px;background:linear-gradient(145deg,rgba(10,30,48,.96),rgba(18,43,62,.94));color:#eef8ff;box-shadow:0 14px 40px rgba(0,0,0,.22)}
+.meeting-assistant{display:none;position:relative;clear:both;width:min(1100px,96%);max-width:1100px;margin:24px auto 30px;padding:20px;border:1px solid rgba(74,164,190,.35);border-radius:20px;background:linear-gradient(145deg,rgba(10,30,48,.96),rgba(18,43,62,.94));color:#eef8ff;box-shadow:0 14px 40px rgba(0,0,0,.22)}
 .meeting-assistant h2{margin:0 0 8px;color:#8fe4ff}.meeting-assistant p{line-height:1.55}
 .meeting-assistant .meeting-note{font-size:.9rem;color:#bdd5e2}
 .meeting-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:14px 0}
@@ -4168,15 +4169,33 @@ RULES:
     const blob=new Blob([txt],{type:"text/plain;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
     a.href=url;a.download="CharanDas_Meeting_Transcript_"+new Date().toISOString().slice(0,10)+".txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),15000);
   };
+  window.toggleFounderMeetingPanel=function(){
+    if(!meetingFounderAllowed()){alert("Founder login is required to open the Meeting Assistant.");return;}
+    const panel=document.getElementById("founderMeetingAssistant");
+    if(!panel)return;
+    const opening=panel.style.display!=="block";
+    panel.style.display=opening?"block":"none";
+    const btn=document.getElementById("founderMeetingToggleBtn");
+    if(btn)btn.setAttribute("aria-expanded",opening?"true":"false");
+    if(opening)panel.scrollIntoView({behavior:"smooth",block:"start"});
+  };
   document.addEventListener("DOMContentLoaded",()=>{
     const panel=document.getElementById("founderMeetingAssistant");
-    if(panel&&!meetingFounderAllowed()){panel.style.display="none";}
+    const stage=document.getElementById("dragStage");
+    const btn=document.getElementById("founderMeetingToggleBtn");
+    // Keep meeting controls in their own section after the robot, never over it.
+    if(panel&&stage)stage.insertAdjacentElement("afterend",panel);
+    if(panel)panel.style.display="none";
+    if(btn)btn.style.display=meetingFounderAllowed()?"inline-flex":"none";
   });
-  // Re-check on a short interval so the panel follows login/logout state.
+  // Follow secure Founder login/logout state without displaying meeting text on the main screen.
   setInterval(()=>{
     const panel=document.getElementById("founderMeetingAssistant");
-    if(panel)panel.style.display=meetingFounderAllowed()?"block":"none";
-    if(!meetingFounderAllowed()&&meetingActive)window.endFounderMeeting();
+    const btn=document.getElementById("founderMeetingToggleBtn");
+    const allowed=meetingFounderAllowed();
+    if(btn)btn.style.display=allowed?"inline-flex":"none";
+    if(!allowed&&panel)panel.style.display="none";
+    if(!allowed&&meetingActive)window.endFounderMeeting();
   },1500);
 })();
 </script>
