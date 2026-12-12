@@ -2578,12 +2578,14 @@ $("mic").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecogn
       }
     } catch (e) { console.warn("Secure session resume unavailable", e); }
     if (!resumed) {
+      // Start logged out without forcing a second login dialogue on page load.
+      // The Founder opens login explicitly; AI ON will first check the existing
+      // HttpOnly session cookie before requesting credentials.
       intelligenceMode = "";
       userProfile.loggedIn = false;
       userProfile.intelligenceMode = "";
       retainOnlySharedRAGForClientMode();
       setAIModeState(false);
-      setTimeout(() => openUserLoginModal(), 900);
     }
 
 
@@ -3860,30 +3862,70 @@ RULES:
     botSpeak(msg);
   }
 
-  function toggleAIMode() {
-    if (!aiModeEnabled) {
-      if (!userProfile.loggedIn || !intelligenceMode) {
-        openUserLoginModal();
-        return;
+  async function restoreAuthenticatedSessionForAI() {
+    // The HttpOnly cookie is the source of truth. Do not ask the Founder to
+    // enter the password again just because page JavaScript state was reset.
+    const savedMode = intelligenceMode || userProfile.intelligenceMode || (() => {
+      try { return localStorage.getItem("charandas_intelligence_mode") || ""; }
+      catch (e) { return ""; }
+    })();
+    if (savedMode !== "garrf" && savedMode !== "client") return false;
+
+    try {
+      const response = await fetch(SECURE_AUTH_WORKER_BASE + "/auth/me", {
+        method: "GET", credentials: "include", cache: "no-store"
+      });
+      const data = await response.json().catch(() => ({}));
+      const expectedRole = savedMode === "garrf" ? "founder" : "client";
+      if (!response.ok || !data.authenticated || data.role !== expectedRole) return false;
+
+      intelligenceMode = savedMode;
+      userProfile.intelligenceMode = savedMode;
+      userProfile.loggedIn = true;
+      secureAuthBaseUrl = SECURE_AUTH_WORKER_BASE;
+      secureSessionRole = data.role;
+      if (savedMode === "client") {
+        const clientUrl = userProfile.clientWorkerUrl || sessionSecrets.clientWorkerUrl || "";
+        if (!clientUrl) return false;
+        sessionSecrets.clientWorkerUrl = clientUrl;
       }
-      if (intelligenceMode === "garrf" && (!secureAuthBaseUrl || secureSessionRole !== "founder")) {
-        openUserLoginModal();
-        return;
-      }
-      if (intelligenceMode === "client" && (!secureAuthBaseUrl || secureSessionRole !== "client" || !sessionSecrets.clientWorkerUrl)) {
-        openUserLoginModal();
-        return;
-      }
-      setAIModeState(true);
-      const msg = `Live AI Mode activated for ${userProfile.personaName || "Buddy"}!`;
-      displayQA("AI Mode ON", msg);
-      botSpeak(msg);
-    } else {
+      const label = savedMode === "garrf" ? "GARRF Intel · " : "Client Intel · ";
+      const loginLabel = document.getElementById("loginBtnLabel");
+      if (loginLabel) loginLabel.textContent = label + (data.username || "User");
+      return true;
+    } catch (error) {
+      console.warn("Could not verify the existing secure session:", error);
+      return false;
+    }
+  }
+
+  async function toggleAIMode() {
+    if (aiModeEnabled) {
       setAIModeState(false);
-      const msg = "AI Mode switched off. Online GitHub Vector RAG and offline buddy mode are active.";
+      const msg = "AI Mode switched off. Your secure login remains active; you do not need to sign in again to turn AI back on.";
       displayQA("AI Mode OFF", msg);
       botSpeak(msg);
+      return;
     }
+
+    // Use existing in-memory authentication first, then silently validate the
+    // existing secure cookie. Only show login if the server says it is invalid.
+    let authenticated = userProfile.loggedIn && !!intelligenceMode && !!secureAuthBaseUrl &&
+      ((intelligenceMode === "garrf" && secureSessionRole === "founder") ||
+       (intelligenceMode === "client" && secureSessionRole === "client" && !!sessionSecrets.clientWorkerUrl));
+    if (!authenticated) authenticated = await restoreAuthenticatedSessionForAI();
+
+    if (!authenticated) {
+      openUserLoginModal();
+      const status = document.getElementById("loginStatusNotice");
+      if (status) status.textContent = "Your previous secure session is no longer active. Please sign in once to enable Live AI.";
+      return;
+    }
+
+    setAIModeState(true);
+    const msg = `Live AI Mode activated for ${userProfile.personaName || "Buddy"}!`;
+    displayQA("AI Mode ON", msg);
+    botSpeak(msg);
   }
 
   function setAIModeState(active) {
