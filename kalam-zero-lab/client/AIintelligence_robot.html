@@ -970,6 +970,13 @@
 @media(max-width:760px){.persona-gif-gallery{grid-template-columns:repeat(4,minmax(72px,1fr));width:96%;gap:7px}.persona-gif-card{padding:5px}}
 @media(max-width:380px){.persona-gif-gallery{grid-template-columns:repeat(4,minmax(62px,1fr))}.persona-gif-card strong{font-size:11px}}
 
+
+  .guest-session-indicator{display:none;align-items:center;gap:9px;padding:8px 14px;margin:8px auto;max-width:440px;border:1px solid rgba(74,222,128,.65);border-radius:14px;background:rgba(20,120,65,.18);color:#bbf7d0;font-weight:900;letter-spacing:.5px;box-shadow:0 0 18px rgba(34,197,94,.28);text-align:center;justify-content:center}
+  .guest-session-indicator.active{display:flex;animation:guestGlow 2s ease-in-out infinite}
+  .guest-session-dot{width:9px;height:9px;border-radius:50%;background:#4ade80;box-shadow:0 0 12px #4ade80}
+  @keyframes guestGlow{50%{box-shadow:0 0 25px rgba(34,197,94,.48)}}
+  .guest-session-time{font-variant-numeric:tabular-nums;color:#fff}
+
 </style>
 
 <!-- GARRF Crystal Eyes Upgrade: visual-only enhancement; application logic unchanged -->
@@ -1324,7 +1331,7 @@
 
   <!-- Input Bar + Submit Button -->
   <div class="input-bar-container">
-    <input type="text" id="manualInput" placeholder="Ask a question, request current information, or chat with Charan Das..." onkeypress="handleEnter(event)" />
+    <input type="text" id="manualInput" placeholder="Ask: 'weather in my area', 'time in Texas', 'my mood is bad', 'how am I looking', 'smile'..." onkeypress="handleEnter(event)" />
     <button class="submit-btn" id="submitBtn" onclick="submitManualText()">Submit</button>
   </div>
 </main>
@@ -1782,7 +1789,7 @@
     { key: "faith", q: "Are you spiritual, have a favorite God you pray to, or prefer a secular/atheist outlook?" }
   ];
 
-  // Shared offline fallback contains only GARRF identity; no Gita archive or Gita fallback content.
+  // Shared fallback knowledge entries (no separate Bhagavad Gita archive integration).
   let ragStore = {
     entries: [
       {
@@ -1801,7 +1808,7 @@
 
   function retainOnlySharedRAGForClientMode() {
     // Client/Courtesy sessions receive only the built-in shared fallback.
-    // Founder profile entries, private history, episodes and personal records stay out.
+    // Founder profile entries, private Gita archive entries, episodes and history stay out.
     ragStore.entries = ragStore.entries.filter(entry => SHARED_FALLBACK_RAG_IDS.has(entry.id));
     ragStore.episodes = [];
     ragStore.chatLog = [];
@@ -2273,10 +2280,42 @@
   // =========================================================================
   // 4. LOGIN MODAL, AUTO GOOGLE DRIVE HISTORY SYNC & PASSCODE DIALOGUE
   // =========================================================================
+  let guestExpiryEpoch = 0;
+  let guestCountdownHandle = null;
+  function setGuestSessionIndicator(expiresAt) {
+    const wrap = document.getElementById("guestSessionIndicator");
+    const clock = document.getElementById("guestSessionCountdown");
+    guestExpiryEpoch = Number(expiresAt || 0);
+    if (!wrap || !clock || !guestExpiryEpoch) return;
+    wrap.classList.add("active");
+    try { localStorage.setItem("charandas_guest_expires_at", String(guestExpiryEpoch)); } catch(e) {}
+    if (guestCountdownHandle) clearInterval(guestCountdownHandle);
+    const tick = async () => {
+      const left = Math.max(0, guestExpiryEpoch - Math.floor(Date.now()/1000));
+      clock.textContent = String(Math.floor(left/60)).padStart(2,"0") + ":" + String(left%60).padStart(2,"0");
+      if (left <= 0) {
+        clearInterval(guestCountdownHandle); guestCountdownHandle = null;
+        wrap.classList.remove("active");
+        try { await fetch(SECURE_AUTH_WORKER_BASE + "/auth/logout", {method:"POST",credentials:"include",cache:"no-store"}); } catch(e) {}
+        try { localStorage.removeItem("charandas_guest_expires_at"); localStorage.removeItem("charandas_intelligence_mode"); } catch(e) {}
+        intelligenceMode = ""; secureSessionRole = ""; userProfile.loggedIn = false; userProfile.intelligenceMode = "";
+        setAIModeState(false); updateAuthControls(false);
+        displayQA("Guest trial ended", "Your 10-minute Guest session has expired. Temporary Guest history is not Founder or Client history.");
+      }
+    };
+    tick(); guestCountdownHandle = setInterval(tick,1000);
+  }
+  function clearGuestSessionIndicator() {
+    const wrap=document.getElementById("guestSessionIndicator"); if(wrap)wrap.classList.remove("active");
+    if(guestCountdownHandle)clearInterval(guestCountdownHandle); guestCountdownHandle=null; guestExpiryEpoch=0;
+    try{localStorage.removeItem("charandas_guest_expires_at");}catch(e){}
+  }
+
   function updateAuthControls(authenticated, mode = "", username = "") {
     const loginLabel = document.getElementById("loginBtnLabel");
     const logoutBtn = document.getElementById("logoutBtn");
     if (logoutBtn) logoutBtn.style.display = authenticated ? "inline-flex" : "none";
+    if (mode !== "courtesy") { const guestBadge=document.getElementById("guestSessionIndicator"); if(guestBadge)guestBadge.classList.remove("active"); }
     if (loginLabel) {
       if (!authenticated) loginLabel.textContent = "Signed out";
       else loginLabel.textContent = (mode === "client" ? "Client Intel · " : mode === "courtesy" ? "Guest Trial · " : "GARRF Founder · ") + (username || (mode === "client" ? "Client" : mode === "courtesy" ? "Guest" : "Authenticated"));
@@ -2298,6 +2337,8 @@
   }
 
   function openGuestLogin() {
+    if (userProfile.loggedIn && secureSessionRole === "founder") { displayQA("Founder session already active", "Charan Das has verified your Founder session. You are not a Guest. Use the Founder session for your work; Guest testing/reset must be performed through a separate Founder-authorised control."); return; }
+    if (userProfile.loggedIn && secureSessionRole === "client") { displayQA("Client session already active", "Please log out of the Client account before starting a Guest trial."); return; }
     const status = document.getElementById("guestTrialStatus");
     if (status) status.textContent = "Your 10-minute trial begins after the secure Worker accepts the password.";
     document.getElementById("guestTrialPassword").value = "";
@@ -2339,6 +2380,7 @@
       document.getElementById("guestLoginModal").style.display = "none";
       document.getElementById("guestTrialPassword").value = "";
       updateAuthControls(true, "courtesy", "Guest · 10 min");
+      setGuestSessionIndicator(data.expiresAt);
       setAIModeState(true);
       const mins = Math.max(1, Math.ceil((Number(data.expiresAt || 0) * 1000 - Date.now()) / 60000));
       displayQA("Guest Trial Started", `Welcome! Your one-time Guest trial is active for approximately ${mins} minutes. Founder-private data is not available in Guest mode.`);
@@ -2492,6 +2534,7 @@
 
   async function logoutCompanion() {
     // Reflect the signed-out state immediately, even if the network is unavailable.
+    clearGuestSessionIndicator();
     const base = SECURE_AUTH_WORKER_BASE;
     updateAuthControls(false);
     setAIModeState(false);
@@ -2691,6 +2734,7 @@ $("mic").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecogn
           userProfile.loggedIn = true;
           if (savedMode === "courtesy") {
             retainOnlySharedRAGForClientMode();
+            setGuestSessionIndicator(md.expiresAt);
           } else if (savedMode === "client") {
             const cw = userProfile.clientWorkerUrl || "";
             if (cw) { sessionSecrets.clientWorkerUrl = cw; retainOnlySharedRAGForClientMode(); }
