@@ -948,6 +948,15 @@
   .garrf-origin-ribbon a{color:#8fe8ff;text-decoration:none}
   .garrf-robot-origin{position:fixed;left:8px;right:8px;bottom:5px;text-align:center;z-index:20;font:700 10px/1.4 Arial,sans-serif;color:#b9d7e2;text-shadow:0 1px 4px #000;pointer-events:none}
   .garrf-origin-note{font-size:12px;line-height:1.5;color:#b9d7e2;border:1px solid rgba(125,211,252,.22);border-radius:10px;padding:10px;margin:10px 0;background:rgba(14,45,62,.45)}
+
+  .access-primary-btn{border:1px solid rgba(116,206,255,.55);border-radius:22px;padding:10px 15px;font-weight:800;letter-spacing:.15px;color:#eaf8ff;background:linear-gradient(135deg,#075b91,#087e9c);box-shadow:0 4px 16px rgba(0,153,220,.22);cursor:pointer;white-space:nowrap}
+  .access-primary-btn:hover{filter:brightness(1.15);transform:translateY(-1px)}
+  .guest-access-btn{background:linear-gradient(135deg,#7540a8,#b34b91);border-color:rgba(230,163,255,.6);box-shadow:0 4px 16px rgba(190,80,220,.2)}
+  .founder-access-strip{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:9px 14px;margin:8px auto 4px;opacity:.78;font-size:11px;color:#9bb4c8}
+  .founder-access-strip button{border:1px solid rgba(145,174,196,.28);background:transparent;color:#a9bdcf;border-radius:14px;padding:5px 10px;font-size:11px;cursor:pointer}
+  .founder-access-strip button:hover{background:rgba(130,170,200,.12);color:#d8e9f5}
+  .founder-session-label{font-size:10px;color:#86a2b8}
+  @media(max-width:720px){.access-primary-btn{padding:8px 10px;font-size:11px}.header-status-group{gap:6px}.founder-access-strip{font-size:10px}}
 </style>
 
 <!-- GARRF Crystal Eyes Upgrade: visual-only enhancement; application logic unchanged -->
@@ -1163,13 +1172,11 @@
     </div>
   </div>
   <div class="header-status-group">
+    <button class="access-primary-btn client-access-btn" id="clientLoginTopBtn" onclick="openClientLogin()">👤 Client Login</button>
+    <button class="access-primary-btn guest-access-btn" id="guestLoginTopBtn" onclick="openGuestLogin()">🎟 Guest Login · 10 min</button>
     <button class="ai-mode-btn" id="aiModeBtn" onclick="toggleAIMode()">
       <span>✨ AI Mode: OFF</span>
     </button>
-    <button class="header-pill-btn" id="userLoginBtn" onclick="openUserLoginModal()">
-      <span>🔐 <span id="loginBtnLabel">Login (Only for Founder : Dr Venu Gopal Madhav Annamdas)</span></span>
-    </button>
-    <button class="header-pill-btn" id="logoutBtn" onclick="logoutCompanion()" aria-label="Logout" style="display:none;">↪ Logout</button>
     <button class="header-pill-btn" onclick="openProfileModal()">
       <span>👤 <span id="headerUserName">Friend</span></span>
     </button>
@@ -1279,6 +1286,14 @@
   </div>
 </main>
 
+<!-- Discreet Founder access: intentionally placed near the footer, not in the prominent access row. -->
+<div class="founder-access-strip">
+  <span>Foundation administration</span>
+  <button type="button" id="userLoginBtn" onclick="openFounderLogin()">Founder Login · Dr Venu Gopal Madhav Annamdas</button>
+  <button type="button" id="logoutBtn" onclick="logoutCompanion()" aria-label="Logout" style="display:none;">Logout</button>
+  <span id="loginBtnLabel" class="founder-session-label">Signed out</span>
+</div>
+
 <!-- Bottom Dock -->
 <footer class="bottom-dock">
   <button class="dock-btn" id="gazeBtn" onclick="toggleGazeTrack()">
@@ -1301,9 +1316,6 @@
   </button>
   <button class="dock-btn" onclick="cycleEyeColor()">
     <span>🎨 Eyes</span>
-  </button>
-  <button class="dock-btn" onclick="openUserLoginModal()">
-    <span>🔐 Intelligence Login</span>
   </button>
   <button class="dock-btn" onclick="openCalendar()">
     <span>📅 Calendar</span>
@@ -1483,17 +1495,34 @@
   </div>
 </div>
 
-<!-- Two-mode Intelligence Login & optional Google Drive Sync -->
+<!-- One-time 10-minute Guest trial. Password is verified only by the secure Worker. -->
+<div class="modal-overlay" id="guestLoginModal">
+  <div class="modal-card">
+    <h3>🎟 Guest Login · 10-minute trial</h3>
+    <p>Try Charan Das using the GARRF Courtesy password. This is a one-time trial per browser and does not provide Founder history, private Drive files, meetings or administration.</p>
+    <div class="form-group">
+      <label for="guestTrialPassword">Guest access password</label>
+      <input type="password" id="guestTrialPassword" autocomplete="off" placeholder="Enter Guest trial password" />
+    </div>
+    <div class="notice-box" id="guestTrialStatus">Your 10-minute trial begins after the secure Worker accepts the password.</div>
+    <div class="modal-actions">
+      <button type="button" class="modal-close-btn" onclick="closeModalById('guestLoginModal')">Cancel</button>
+      <button type="button" class="modal-save-btn" id="startGuestTrialBtn" onclick="submitGuestLogin()">Start 10-minute Guest Trial</button>
+    </div>
+  </div>
+</div>
+
+<!-- Two-mode Client / Founder login & optional Google Drive Sync -->
 <div class="modal-overlay" id="userLoginModal">
   <div class="modal-card">
-    <h3>🔐 Choose Your Intelligence Mode</h3>
+    <h3>🔐 Client or Founder Login</h3>
     <div class="garrf-origin-note"><strong>🇮🇳 Made in India · GARRF origin is permanent.</strong><br>Both GARRF Intel and Client Own Intel retain Gopalkrishna Advanced Rural Research Foundation (GARRF), the Charan Das origin, developer attribution and copyright notice. Client mode changes the intelligence provider; it does not remove GARRF identity.<br><strong>Secure sign-in:</strong> Founder authentication is connected to the GARRF secure Worker automatically. You only need your Founder passcode. The legacy Worker is not used.</div>
     <p><strong>GARRF Intel:</strong> Uses GARRF's private Buddy RAG plus the shared offline fallback RAG.</p>
     <p><strong>Client Own Intel:</strong> Uses your own Worker/backend endpoint and the shared offline fallback RAG. GARRF's private Buddy RAG is not loaded in this mode. GARRF origin and copyright attribution remain present in every copy.</p>
 
     <div class="form-group">
-      <label for="intelligenceModeSelect">Choose account type — Founder or Client</label>
-      <p class="notice-box" style="margin:6px 0 10px;">Select <strong>Founder</strong> to sign in with the GARRF Founder passcode, or <strong>Client</strong> to connect a client's own HTTPS Worker.</p>
+      <label for="intelligenceModeSelect">Account type</label>
+      <p class="notice-box" style="margin:6px 0 10px;">Select <strong>Client</strong> to connect a client's own HTTPS Worker, or <strong>Founder</strong> for restricted Foundation administration. Guest trial is a separate 10-minute option on the main page.</p>
       <select id="intelligenceModeSelect" aria-label="Choose Founder or Client login" onchange="toggleIntelligenceLoginFields()">
         <option value="garrf">Login (Only for Founder : Dr Venu Gopal Madhav Annamdas)</option>
         <option value="client">Login with Client Own Intel</option>
@@ -2241,9 +2270,74 @@
     const logoutBtn = document.getElementById("logoutBtn");
     if (logoutBtn) logoutBtn.style.display = authenticated ? "inline-flex" : "none";
     if (loginLabel) {
-      if (!authenticated) loginLabel.textContent = "Login (Only for Founder : Dr Venu Gopal Madhav Annamdas)";
-      else loginLabel.textContent = (mode === "client" ? "Client Intel · " : "GARRF Founder · ") + (username || (mode === "client" ? "Client" : "Authenticated"));
+      if (!authenticated) loginLabel.textContent = "Signed out";
+      else loginLabel.textContent = (mode === "client" ? "Client Intel · " : mode === "courtesy" ? "Guest Trial · " : "GARRF Founder · ") + (username || (mode === "client" ? "Client" : mode === "courtesy" ? "Guest" : "Authenticated"));
+      const founderBtn = document.getElementById("userLoginBtn");
+      if (founderBtn) founderBtn.textContent = authenticated && mode === "garrf" ? "Founder Session Active" : "Founder Login · Dr Venu Gopal Madhav Annamdas";
     }
+  }
+
+  function openFounderLogin() {
+    openUserLoginModal();
+    document.getElementById("intelligenceModeSelect").value = "garrf";
+    toggleIntelligenceLoginFields();
+  }
+
+  function openClientLogin() {
+    openUserLoginModal();
+    document.getElementById("intelligenceModeSelect").value = "client";
+    toggleIntelligenceLoginFields();
+  }
+
+  function openGuestLogin() {
+    const status = document.getElementById("guestTrialStatus");
+    if (status) status.textContent = "Your 10-minute trial begins after the secure Worker accepts the password.";
+    document.getElementById("guestTrialPassword").value = "";
+    document.getElementById("guestLoginModal").style.display = "flex";
+  }
+
+  function getCourtesyDeviceId() {
+    const key = "garrf_courtesy_device_id";
+    try {
+      let id = localStorage.getItem(key);
+      if (!id || id.length < 20) {
+        id = (crypto.randomUUID ? crypto.randomUUID() : ("garrf-" + Date.now() + "-" + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)));
+        localStorage.setItem(key, id);
+      }
+      return id;
+    } catch (e) {
+      return "garrf-" + Date.now() + "-" + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+    }
+  }
+
+  async function submitGuestLogin() {
+    const status = document.getElementById("guestTrialStatus");
+    const button = document.getElementById("startGuestTrialBtn");
+    const password = document.getElementById("guestTrialPassword").value;
+    if (!password) { status.textContent = "Enter the Guest trial password."; return; }
+    button.disabled = true; status.textContent = "Verifying Guest access securely…";
+    try {
+      const response = await fetch(SECURE_AUTH_WORKER_BASE + "/auth/courtesy-login", {
+        method: "POST", mode: "cors", credentials: "include", cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password, deviceId: getCourtesyDeviceId() })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.ok || data.role !== "courtesy") throw new Error(data.error || "Guest trial could not be started.");
+      secureSessionToken = ""; secureSessionRole = "courtesy"; secureAuthBaseUrl = SECURE_AUTH_WORKER_BASE;
+      intelligenceMode = "courtesy"; userProfile.intelligenceMode = "courtesy"; userProfile.loggedIn = true;
+      try { localStorage.setItem("charandas_intelligence_mode", "courtesy"); } catch (e) {}
+      retainOnlySharedRAGForClientMode();
+      document.getElementById("guestLoginModal").style.display = "none";
+      document.getElementById("guestTrialPassword").value = "";
+      updateAuthControls(true, "courtesy", "Guest · 10 min");
+      setAIModeState(true);
+      const mins = Math.max(1, Math.ceil((Number(data.expiresAt || 0) * 1000 - Date.now()) / 60000));
+      displayQA("Guest Trial Started", `Welcome! Your one-time Guest trial is active for approximately ${mins} minutes. Founder-private data is not available in Guest mode.`);
+      botSpeak("Welcome! Your ten-minute Guest trial has started.");
+    } catch (error) {
+      status.textContent = error.message || "Unable to start Guest trial.";
+    } finally { button.disabled = false; }
   }
 
   function openUserLoginModal() {
@@ -2565,17 +2659,20 @@ $("mic").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecogn
     try {
       const savedMode = localStorage.getItem("charandas_intelligence_mode") || "";
       const savedBase = SECURE_AUTH_WORKER_BASE;
-      if (savedMode === "garrf" || savedMode === "client") {
+      if (savedMode === "garrf" || savedMode === "client" || savedMode === "courtesy") {
         const me = await fetch(savedBase + "/auth/me", { credentials: "include", cache: "no-store" });
         const md = await me.json().catch(() => ({}));
         const roleExpected = savedMode === "garrf" ? "founder" : "client";
-        if (me.ok && md.authenticated && md.role === roleExpected) {
+        const roleMatches = savedMode === "courtesy" ? md.sessionType === "courtesy" : md.role === roleExpected;
+        if (me.ok && md.authenticated && roleMatches) {
           secureAuthBaseUrl = SECURE_AUTH_WORKER_BASE;
-          secureSessionRole = md.role;
+          secureSessionRole = savedMode === "courtesy" ? "courtesy" : md.role;
           intelligenceMode = savedMode;
           userProfile.intelligenceMode = savedMode;
           userProfile.loggedIn = true;
-          if (savedMode === "client") {
+          if (savedMode === "courtesy") {
+            retainOnlySharedRAGForClientMode();
+          } else if (savedMode === "client") {
             const cw = userProfile.clientWorkerUrl || "";
             if (cw) { sessionSecrets.clientWorkerUrl = cw; retainOnlySharedRAGForClientMode(); }
             else { userProfile.loggedIn = false; intelligenceMode = ""; }
@@ -3456,7 +3553,7 @@ RULES:
 
   async function queryAugmentedLLM(userQuestion, ragMatches) {
     const sysPrompt = buildMasterSystemPrompt(ragMatches);
-    const recentTurns = ragStore.chatLog.slice(-6).flatMap(t => [
+    const recentTurns = intelligenceMode === "courtesy" ? [] : ragStore.chatLog.slice(-6).flatMap(t => [
       { role: "user", content: t.user },
       { role: "assistant", content: t.reply }
     ]);
@@ -3465,8 +3562,9 @@ RULES:
       if (!userProfile.loggedIn || !secureAuthBaseUrl) throw new Error("You are logged out. Please sign in to use live AI.");
       let endpoint;
       const headers = { "Content-Type": "application/json" };
-      if (intelligenceMode === "garrf") {
-        if (secureSessionRole !== "founder" || !secureAuthBaseUrl) throw new Error("Founder session is not valid. Please log in again.");
+      if (intelligenceMode === "garrf" || intelligenceMode === "courtesy") {
+        const requiredRole = intelligenceMode === "garrf" ? "founder" : "courtesy";
+        if (secureSessionRole !== requiredRole || !secureAuthBaseUrl) throw new Error("Your secure session is not valid. Please sign in again.");
         endpoint = secureAuthBaseUrl + "/chat";
       } else {
         endpoint = sessionSecrets.clientWorkerUrl || userProfile.clientWorkerUrl || "";
@@ -3479,7 +3577,7 @@ RULES:
         cache: "no-store",
         body: JSON.stringify({
           mode: intelligenceMode === "garrf" ? "founder" : "public",
-          customSystemPrompt: sysPrompt,
+          ...(intelligenceMode === "garrf" ? { customSystemPrompt: sysPrompt } : {}),
           messages: [...recentTurns, { role: "user", content: userQuestion }]
         })
       });
@@ -3881,7 +3979,7 @@ RULES:
       try { return localStorage.getItem("charandas_intelligence_mode") || ""; }
       catch (e) { return ""; }
     })();
-    if (savedMode !== "garrf" && savedMode !== "client") return false;
+    if (savedMode !== "garrf" && savedMode !== "client" && savedMode !== "courtesy") return false;
 
     try {
       const response = await fetch(SECURE_AUTH_WORKER_BASE + "/auth/me", {
@@ -3889,14 +3987,17 @@ RULES:
       });
       const data = await response.json().catch(() => ({}));
       const expectedRole = savedMode === "garrf" ? "founder" : "client";
-      if (!response.ok || !data.authenticated || data.role !== expectedRole) return false;
+      const roleMatches = savedMode === "courtesy" ? data.sessionType === "courtesy" : data.role === expectedRole;
+      if (!response.ok || !data.authenticated || !roleMatches) return false;
 
       intelligenceMode = savedMode;
       userProfile.intelligenceMode = savedMode;
       userProfile.loggedIn = true;
       secureAuthBaseUrl = SECURE_AUTH_WORKER_BASE;
-      secureSessionRole = data.role;
-      if (savedMode === "client") {
+      secureSessionRole = savedMode === "courtesy" ? "courtesy" : data.role;
+      if (savedMode === "courtesy") {
+        retainOnlySharedRAGForClientMode();
+      } else if (savedMode === "client") {
         const clientUrl = userProfile.clientWorkerUrl || sessionSecrets.clientWorkerUrl || "";
         if (!clientUrl) return false;
         sessionSecrets.clientWorkerUrl = clientUrl;
@@ -3922,7 +4023,8 @@ RULES:
     // existing secure cookie. Only show login if the server says it is invalid.
     let authenticated = userProfile.loggedIn && !!intelligenceMode && !!secureAuthBaseUrl &&
       ((intelligenceMode === "garrf" && secureSessionRole === "founder") ||
-       (intelligenceMode === "client" && secureSessionRole === "client" && !!sessionSecrets.clientWorkerUrl));
+       (intelligenceMode === "client" && secureSessionRole === "client" && !!sessionSecrets.clientWorkerUrl) ||
+       (intelligenceMode === "courtesy" && secureSessionRole === "courtesy"));
     if (!authenticated) authenticated = await restoreAuthenticatedSessionForAI();
 
     if (!authenticated) {
@@ -3946,7 +4048,7 @@ RULES:
       document.body.classList.add("ai-mode-active");
       btn.classList.add("active");
       btn.innerHTML = "<span>⚡ AI Mode: LIVE</span>";
-      tag.innerText = intelligenceMode === "client" ? "CLIENT INTEL + FALLBACK RAG" : "GARRF RAG + LIVE INTEL";
+      tag.innerText = intelligenceMode === "client" ? "CLIENT INTEL + FALLBACK RAG" : intelligenceMode === "courtesy" ? "GUEST TRIAL · 10 MINUTES" : "GARRF RAG + LIVE INTEL";
     } else {
       document.body.classList.remove("ai-mode-active");
       btn.classList.remove("active");
