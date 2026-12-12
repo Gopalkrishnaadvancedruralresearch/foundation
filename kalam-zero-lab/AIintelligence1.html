@@ -1169,7 +1169,7 @@
     <button class="header-pill-btn" id="userLoginBtn" onclick="openUserLoginModal()">
       <span>🔐 <span id="loginBtnLabel">Login (Only for Founder : Dr Venu Gopal Madhav Annamdas)</span></span>
     </button>
-    <button class="header-pill-btn" id="logoutBtn" onclick="logoutCompanion()" aria-label="Logout or confirm logged-out state" style="display:inline-flex;">↪ Logout</button>
+    <button class="header-pill-btn" id="logoutBtn" onclick="logoutCompanion()" aria-label="Logout" style="display:none;">↪ Logout</button>
     <button class="header-pill-btn" onclick="openProfileModal()">
       <span>👤 <span id="headerUserName">Friend</span></span>
     </button>
@@ -1492,8 +1492,9 @@
     <p><strong>Client Own Intel:</strong> Uses your own Worker/backend endpoint and the shared offline fallback RAG. GARRF's private Buddy RAG is not loaded in this mode. GARRF origin and copyright attribution remain present in every copy.</p>
 
     <div class="form-group">
-      <label>Intelligence Login</label>
-      <select id="intelligenceModeSelect" onchange="toggleIntelligenceLoginFields()">
+      <label for="intelligenceModeSelect">Choose account type — Founder or Client</label>
+      <p class="notice-box" style="margin:6px 0 10px;">Select <strong>Founder</strong> to sign in with the GARRF Founder passcode, or <strong>Client</strong> to connect a client's own HTTPS Worker.</p>
+      <select id="intelligenceModeSelect" aria-label="Choose Founder or Client login" onchange="toggleIntelligenceLoginFields()">
         <option value="garrf">Login (Only for Founder : Dr Venu Gopal Madhav Annamdas)</option>
         <option value="client">Login with Client Own Intel</option>
       </select>
@@ -2235,6 +2236,16 @@
   // =========================================================================
   // 4. LOGIN MODAL, AUTO GOOGLE DRIVE HISTORY SYNC & PASSCODE DIALOGUE
   // =========================================================================
+  function updateAuthControls(authenticated, mode = "", username = "") {
+    const loginLabel = document.getElementById("loginBtnLabel");
+    const logoutBtn = document.getElementById("logoutBtn");
+    if (logoutBtn) logoutBtn.style.display = authenticated ? "inline-flex" : "none";
+    if (loginLabel) {
+      if (!authenticated) loginLabel.textContent = "Login (Only for Founder : Dr Venu Gopal Madhav Annamdas)";
+      else loginLabel.textContent = (mode === "client" ? "Client Intel · " : "GARRF Founder · ") + (username || (mode === "client" ? "Client" : "Authenticated"));
+    }
+  }
+
   function openUserLoginModal() {
     document.getElementById("loginCallNameInput").value = userProfile.preferredName || "";
     document.getElementById("loginGoogleEmailInput").value = userProfile.googleEmail || "";
@@ -2349,7 +2360,7 @@
       try { localStorage.setItem("garrf_companion_profile_v2", JSON.stringify(userProfile)); } catch (e) {}
       document.getElementById("loginPasswordInput").value = "";
       document.getElementById("userLoginModal").style.display = "none";
-      document.getElementById("loginBtnLabel").textContent = mode === "garrf" ? "GARRF Intel · " + (data.username || username) : "Client Intel · " + (data.username || username);
+      updateAuthControls(true, mode, data.username || username || "Founder");
       setAIModeState(true);
       status.textContent = "Authenticated. Live AI is enabled for this login session.";
       displayQA("Secure Login Successful", mode === "garrf" ? "GARRF Founder login is complete. Private knowledge and Google Drive checks will load separately in the background." : "Client Own Intel is connected. The client's own Worker and shared fallback RAG are available; GARRF private Buddy RAG remains disabled.");
@@ -2370,19 +2381,22 @@
       secureSessionRole = "";
       userProfile.loggedIn = false;
       setAIModeState(false);
+      updateAuthControls(false);
       status.textContent = "Login failed: " + (error.message || "Unable to reach the secure Worker.");
     }
   }
 
   async function logoutCompanion() {
+    // Reflect the signed-out state immediately, even if the network is unavailable.
     const base = SECURE_AUTH_WORKER_BASE;
+    updateAuthControls(false);
+    setAIModeState(false);
     if (!base) {
       userProfile.loggedIn = false;
       intelligenceMode = "";
       userProfile.intelligenceMode = "";
       setAIModeState(false);
-      document.getElementById("logoutBtn").style.display = "inline-flex";
-      document.getElementById("loginBtnLabel").textContent = "Login (Only for Founder : Dr Venu Gopal Madhav Annamdas)";
+      updateAuthControls(false);
       displayQA("Logged Out", "You are already logged out. Select an intelligence mode and sign in to continue.");
       return;
     }
@@ -2408,8 +2422,7 @@
     } catch (e) {}
     retainOnlySharedRAGForClientMode();
     setAIModeState(false);
-    document.getElementById("logoutBtn").style.display = "inline-flex";
-    document.getElementById("loginBtnLabel").textContent = "Login (Only for Founder : Dr Venu Gopal Madhav Annamdas)";
+    updateAuthControls(false);
     displayQA("Logged Out", serverLogoutConfirmed ? "The secure Worker confirmed that your session was invalidated. The shared offline fallback RAG remains available; sign in again to use live AI." : "This browser has been locally signed out, but the server could not confirm session invalidation. Reconnect to the network and press Logout again before leaving this device. The shared offline fallback RAG remains available.");
   }
 
@@ -2543,7 +2556,7 @@ $("mic").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecogn
     rebuildRAGVectors();
     applyProfileToUI();
     document.getElementById("loginBtnLabel").textContent = "Login (Only for Founder : Dr Venu Gopal Madhav Annamdas)";
-    document.getElementById("logoutBtn").style.display = "inline-flex";
+    updateAuthControls(false);
     runMonthlyArchiveCheck(false);
     runStartupBuddyChecks();
 
@@ -2571,7 +2584,7 @@ $("mic").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecogn
           }
           if (userProfile.loggedIn) {
             setAIModeState(true);
-            document.getElementById("loginBtnLabel").textContent = (savedMode === "garrf" ? "GARRF Intel · " : "Client Intel · ") + (md.username || "User");
+            updateAuthControls(true, savedMode, md.username || "User");
             resumed = true;
           }
         }
@@ -2586,6 +2599,7 @@ $("mic").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecogn
       userProfile.intelligenceMode = "";
       retainOnlySharedRAGForClientMode();
       setAIModeState(false);
+      updateAuthControls(false);
     }
 
 
@@ -2732,10 +2746,8 @@ $("mic").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecogn
   function applyProfileToUI() {
     document.getElementById("headerUserName").innerText = userProfile.preferredName || "Friend";
     const lbl = document.getElementById("loginBtnLabel");
-    if (lbl) {
-      lbl.innerText = googleDriveConnected
-        ? `Drive Active (${userProfile.preferredName || "User"})`
-        : (userProfile.loggedIn ? `Logged In (${userProfile.preferredName || "User"})` : "Founder Login");
+    if (lbl && !secureSessionRole) {
+      lbl.innerText = "Login (Only for Founder : Dr Venu Gopal Madhav Annamdas)";
     }
     const sel = document.getElementById("indianVoiceSelect");
     if (sel && userProfile.voiceId) sel.value = userProfile.voiceId;
@@ -3889,9 +3901,7 @@ RULES:
         if (!clientUrl) return false;
         sessionSecrets.clientWorkerUrl = clientUrl;
       }
-      const label = savedMode === "garrf" ? "GARRF Intel · " : "Client Intel · ";
-      const loginLabel = document.getElementById("loginBtnLabel");
-      if (loginLabel) loginLabel.textContent = label + (data.username || "User");
+      updateAuthControls(true, savedMode, data.username || "User");
       return true;
     } catch (error) {
       console.warn("Could not verify the existing secure session:", error);
