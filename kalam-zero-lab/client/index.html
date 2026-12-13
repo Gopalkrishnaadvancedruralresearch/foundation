@@ -1201,6 +1201,22 @@
   @media(max-width:560px){.persona-picker-note{display:none}.persona-icon-picker{min-width:190px}}
 </style>
 
+
+<style id="garrf-two-face-sets-fixed">
+.reference-face-gif{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;border-radius:inherit;z-index:12;background:transparent;pointer-events:none}
+.reference-face-gif[hidden]{display:none!important}
+#botHead.reference-mode{background:transparent!important;box-shadow:none!important;border-color:transparent!important}
+#botHead.reference-mode .face-shell,#botHead.reference-mode .head-crown,#botHead.reference-mode .ear,#botHead.reference-mode .ear-jewel,#botHead.reference-mode .face-forehead{display:none!important}
+@media(max-width:560px){.face-display-controls{gap:6px;padding:7px}.face-persona-select{min-width:128px;max-width:46vw}}
+</style>
+
+<style id="garrf-v21-visible-companion-selector">
+  /* Fix: the persona selector was hidden by an earlier style rule. */
+  .face-display-controls .face-control-label[for="mitrPersonaSelect"]{display:inline-flex!important}
+  #mitrPersonaSelect{display:inline-block!important;visibility:visible!important;opacity:1!important;position:relative!important;width:auto!important;min-width:190px!important;max-width:260px!important;height:auto!important;clip:auto!important}
+  .face-display-controls .face-control-label[for="mitrFaceStyleSelect"],#mitrFaceStyleSelect{display:none!important}
+  @media(max-width:560px){#mitrPersonaSelect{min-width:160px!important;max-width:48vw!important}}
+</style>
 </head>
 <body>
 
@@ -1281,7 +1297,13 @@
   <button type="button" class="face-mode-btn active" id="headOnlyBtn" onclick="setCompanionDisplay('head')">◉ Head Only</button>
   <button type="button" class="face-mode-btn" id="fullBodyBtn" onclick="setCompanionDisplay('full')">♙ Full Body</button>
   <span class="face-control-separator"></span>
-  <label class="face-control-label" for="mitrPersonaSelect">FACE</label>
+  <label class="face-control-label" for="faceSetSelect">FACE SET</label>
+  <select id="faceSetSelect" class="face-persona-select" aria-label="Choose face set" onchange="setFaceSet(this.value)">
+    <option value="mitr">Set 1 · MITR Natural</option>
+    <option value="reference">Set 2 · Animated Reference Faces</option>
+    <option value="digital">Set 3 · Original MITR Digital Faces</option>
+  </select>
+  <label class="face-control-label" for="mitrPersonaSelect">COMPANION</label>
   <label class="face-control-label" for="mitrFaceStyleSelect">FACE DESIGN</label>
   <select id="mitrFaceStyleSelect" class="face-persona-select" onchange="setMitrFaceStyle(this.value)">
     <option value="portrait">MITR Natural Face</option>
@@ -1298,21 +1320,14 @@
   </select>
 </div>
 
-<!-- Compact persona picker: no large preview cards on the main screen -->
-<div class="persona-picker-wrap">
-  <label for="personaIconPicker" class="persona-picker-label">COMPANION</label>
-  <select id="personaIconPicker" class="persona-icon-picker" aria-label="Choose companion" onchange="setMitrPersona(this.value)">
-    <option value="rupali">✨ Rupali · Female</option><option value="mitaly">🌸 Mitaly · Female</option><option value="noori">🩵 Noori · Female</option><option value="merry">💜 Merry · Female</option><option value="archana">🪷 Archana · Female</option><option value="hanuman">🙏 Hanuman · Traditional</option><option value="bhimsen">🛡️ Bhimsen · Male</option><option value="anand">⚡ Anand · Male</option>
-  </select>
-  <span class="persona-picker-note">Choose a face from the compact list</span>
-</div>
-
 <!-- Main Interactive Stage -->
 <main class="bot-stage" id="dragStage">
   <div class="ai-halo-ring"></div>
   <div class="bot-3d-scene" id="botScene">
     <div class="bot-body-wrapper" id="botWrapper" onclick="onBuddyClick(event)" title="Click me to chat anytime!">
-      <div class="bot-head mitr-inspired-head" id="botHead"><canvas id="mitrFaceCanvas" width="600" height="600" aria-label="Animated GARRF Indian companion face"></canvas></div>
+      <div class="bot-head mitr-inspired-head" id="botHead"><canvas id="mitrFaceCanvas" width="600" height="600" aria-label="Animated GARRF Indian companion face"></canvas>
+        <img id="referenceFaceGif" class="reference-face-gif" alt="Selected reference companion face" hidden>
+        <div id="digitalFaceLayer" class="digital-face-layer" hidden aria-label="Original MITR digital face renderer"><canvas id="mitrOriginalCanvas" width="260" height="250" aria-label="Original MITR animated Indian face"></canvas><img id="mitrOriginalHanuman" alt="Hanuman traditional animated face" src="./charandas-hanuman.gif" hidden></div></div>
 
       <div class="bot-neck"></div>
 
@@ -1732,7 +1747,7 @@
   let areHandsUp = false;
   let aiModeEnabled = false;
   let isEyesClosed = false;
-  let isSpeaking = false;
+  let isSpeaking = false; window.__garrfFaceSpeaking = false;
   let talkAnimationInterval = null;
   let lastBuddyClickTime = 0;
   let lastInteractionTime = Date.now();
@@ -2591,7 +2606,15 @@
   }
 
   function downloadRobotIntegrationHelp() {
-    const help = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Charan Das — Robot Integration Help</title><style>body{font:16px/1.6 Arial,sans-serif;max-width:850px;margin:30px auto;padding:0 18px;color:#173042}h1,h2{color:#075b78}.notice{background:#eef8fb;border-left:4px solid #0785a8;padding:14px}li{margin:8px 0}a{color:#006b91}</style></head><body><h1>🤖 Charan Das — Robot Integration HELP</h1><p><b>Gopalkrishna Advanced Rural Research Foundation (GARRF) · 🇮🇳 Made in India</b></p><p>Developed by Dr. Annamdas Venu Gopal Madhav · <a href="https://garrf.in">garrf.in</a></p><div class="notice"><b>Foundation access policy:</b> Copy Companion to Robot is currently locked. Please contact <b>Prakruthi</b> and request an authorised access password. Do not attempt to bypass the lock. Robot export will be enabled after GARRF configures and verifies access through its Cloudflare service.</div><h2>Supported integration pathways</h2><ul><li><b>Raspberry Pi:</b> A browser-based display can show the animated Charan Das face. A Pi can also host voice and device-bridge software.</li><li><b>Arduino:</b> Typical Uno/Mega boards cannot run a modern HTML browser. Use a connected computer/Raspberry Pi as the display and network host, while Arduino handles sensors and actuators.</li><li><b>ESP32:</b> Can connect over Wi-Fi and control compatible hardware. A full browser-style animated face generally needs a separate browser-capable display/host; a lightweight custom display may be possible on suitable hardware.</li><li><b>Humanoid with a fixed mobile phone:</b> Mount the phone securely as the head display and run the face in a compatible browser.</li><li><b>Voice-only robot (including robot dogs, DIY robots, vans or buses):</b> Use a microphone, speaker and a compatible network-connected controller or companion computer. No face display is required.</li></ul><h2>How the connection works</h2><p>The robot interface sends a user's instruction to an authorised Charan Das AI endpoint and receives a response for speech or display. Device-specific firmware separately handles sensors, motors, LEDs and other hardware.</p><h2>Important safety guidance</h2><p>Never connect general AI responses directly to vehicle steering, braking, or other safety-critical systems. Use independently tested control systems, physical emergency stops, movement limits and adult supervision for children's projects. The AI must not claim an action happened unless the device confirms it.</p><h2>Request access</h2><p>Visit <a href="https://garrf.in/ai_assistants/prakruthi.html">Prakruthi — GARRF</a> to contact Prakruthi and request the password for the special Robot Companion export. The password and final authorisation will be managed through GARRF's Cloudflare service in a later release.</p><p><small>GARRF Foundation initiative · Charan Das Robot Integration Guide · Proprietary Product — Copyright © Dr. Annamdas Venu Gopal Madhav · Made in India</small></p>
+    const help = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Charan Das — Robot Integration Help</title><style>body{font:16px/1.6 Arial,sans-serif;max-width:850px;margin:30px auto;padding:0 18px;color:#173042}h1,h2{color:#075b78}.notice{background:#eef8fb;border-left:4px solid #0785a8;padding:14px}li{margin:8px 0}a{color:#006b91}</style>
+<style id="garrf-v21-visible-companion-selector">
+  /* Fix: the persona selector was hidden by an earlier style rule. */
+  .face-display-controls .face-control-label[for="mitrPersonaSelect"]{display:inline-flex!important}
+  #mitrPersonaSelect{display:inline-block!important;visibility:visible!important;opacity:1!important;position:relative!important;width:auto!important;min-width:190px!important;max-width:260px!important;height:auto!important;clip:auto!important}
+  .face-display-controls .face-control-label[for="mitrFaceStyleSelect"],#mitrFaceStyleSelect{display:none!important}
+  @media(max-width:560px){#mitrPersonaSelect{min-width:160px!important;max-width:48vw!important}}
+</style>
+</head><body><h1>🤖 Charan Das — Robot Integration HELP</h1><p><b>Gopalkrishna Advanced Rural Research Foundation (GARRF) · 🇮🇳 Made in India</b></p><p>Developed by Dr. Annamdas Venu Gopal Madhav · <a href="https://garrf.in">garrf.in</a></p><div class="notice"><b>Foundation access policy:</b> Copy Companion to Robot is currently locked. Please contact <b>Prakruthi</b> and request an authorised access password. Do not attempt to bypass the lock. Robot export will be enabled after GARRF configures and verifies access through its Cloudflare service.</div><h2>Supported integration pathways</h2><ul><li><b>Raspberry Pi:</b> A browser-based display can show the animated Charan Das face. A Pi can also host voice and device-bridge software.</li><li><b>Arduino:</b> Typical Uno/Mega boards cannot run a modern HTML browser. Use a connected computer/Raspberry Pi as the display and network host, while Arduino handles sensors and actuators.</li><li><b>ESP32:</b> Can connect over Wi-Fi and control compatible hardware. A full browser-style animated face generally needs a separate browser-capable display/host; a lightweight custom display may be possible on suitable hardware.</li><li><b>Humanoid with a fixed mobile phone:</b> Mount the phone securely as the head display and run the face in a compatible browser.</li><li><b>Voice-only robot (including robot dogs, DIY robots, vans or buses):</b> Use a microphone, speaker and a compatible network-connected controller or companion computer. No face display is required.</li></ul><h2>How the connection works</h2><p>The robot interface sends a user's instruction to an authorised Charan Das AI endpoint and receives a response for speech or display. Device-specific firmware separately handles sensors, motors, LEDs and other hardware.</p><h2>Important safety guidance</h2><p>Never connect general AI responses directly to vehicle steering, braking, or other safety-critical systems. Use independently tested control systems, physical emergency stops, movement limits and adult supervision for children's projects. The AI must not claim an action happened unless the device confirms it.</p><h2>Request access</h2><p>Visit <a href="https://garrf.in/ai_assistants/prakruthi.html">Prakruthi — GARRF</a> to contact Prakruthi and request the password for the special Robot Companion export. The password and final authorisation will be managed through GARRF's Cloudflare service in a later release.</p><p><small>GARRF Foundation initiative · Charan Das Robot Integration Guide · Proprietary Product — Copyright © Dr. Annamdas Venu Gopal Madhav · Made in India</small></p>
 <script id="garrf-mitr-head-controls">
 (function(){
   const head=()=>document.getElementById('botHead');
@@ -2666,7 +2689,15 @@
 #status{position:absolute;bottom:5%;left:0;right:0;text-align:center;color:#7deeff;font-size:clamp(10px,2vw,14px);letter-spacing:2px}#hint{position:absolute;top:12px;text-align:center;width:100%;color:#6593a6;font-size:11px}
 #controls{display:none;position:absolute;bottom:12px;left:50%;transform:translateX(-50%);width:min(620px,94vw);gap:7px;padding:9px;background:#071b2bef;border:1px solid #1c6680;border-radius:14px}#controls.show{display:flex}#question{flex:1;min-width:0}#controls button{padding:10px 12px}
 .garrf-robot-origin{position:fixed;left:8px;right:8px;bottom:5px;text-align:center;z-index:20;font:700 10px/1.4 Arial,sans-serif;color:#b9d7e2;text-shadow:0 1px 4px #000;pointer-events:none}
-</style></head><body>
+</style>
+<style id="garrf-v21-visible-companion-selector">
+  /* Fix: the persona selector was hidden by an earlier style rule. */
+  .face-display-controls .face-control-label[for="mitrPersonaSelect"]{display:inline-flex!important}
+  #mitrPersonaSelect{display:inline-block!important;visibility:visible!important;opacity:1!important;position:relative!important;width:auto!important;min-width:190px!important;max-width:260px!important;height:auto!important;clip:auto!important}
+  .face-display-controls .face-control-label[for="mitrFaceStyleSelect"],#mitrFaceStyleSelect{display:none!important}
+  @media(max-width:560px){#mitrPersonaSelect{min-width:160px!important;max-width:48vw!important}}
+</style>
+</head><body>
 <section id="setup"><div class="card"><h2>🤖 Charan Das — Robot Face</h2><p>Hardware selected: <b>${choices[choice]}</b></p><p>This export shows only the animated face. It blinks continuously; the mouth moves while speaking. Tap/click the face or press “/” to open the controls.</p>
 <label>AI Worker / backend HTTPS URL</label><input id="endpoint" type="url" placeholder="https://your-worker.example/">
 <label>Intelligence mode</label><select id="mode"><option value="client">Client Own Intel</option><option value="founder">GARRF Intel</option></select>
@@ -3232,7 +3263,7 @@ $("mic").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecogn
         if (now - speechInterruptHandledAt < 1400) return;
         speechInterruptHandledAt = now;
         try { window.speechSynthesis.cancel(); } catch(e) {}
-        isSpeaking = false;
+        isSpeaking = false; window.__garrfFaceSpeaking = false;
         window.__garrfFaceSpeaking = false;
         clearInterval(talkAnimationInterval);
         const mouth = document.getElementById("botMouth"); if (mouth) mouth.style.transform = "scaleY(1)";
@@ -4157,6 +4188,7 @@ RULES:
     if (!("speechSynthesis" in window)) return;
     window.speechSynthesis.cancel();
     window.__garrfFaceSpeaking = false;
+    window.__garrfSyncOriginalMitrSpeaking?.(false);
     const clean = txt.replace(/<[^>]*>/g, "").replace(/[*_#~😊😉]/g, "");
     const u = new SpeechSynthesisUtterance(clean);
     const resolved = resolveSelectedSpeechVoiceAndTone();
@@ -4165,8 +4197,9 @@ RULES:
     if (resolved.voice) u.voice = resolved.voice;
 
     u.onstart = () => {
-      isSpeaking = true;
+      isSpeaking = true; window.__garrfFaceSpeaking = true;
       window.__garrfFaceSpeaking = true;
+      window.__garrfSyncOriginalMitrSpeaking?.(true);
       const mouth = document.getElementById("botMouth");
       if (mouth) {
         clearInterval(talkAnimationInterval);
@@ -4177,8 +4210,9 @@ RULES:
     };
 
     u.onend = () => {
-      isSpeaking = false;
+      isSpeaking = false; window.__garrfFaceSpeaking = false;
       window.__garrfFaceSpeaking = false;
+      window.__garrfSyncOriginalMitrSpeaking?.(false);
       clearInterval(talkAnimationInterval);
       const mouth = document.getElementById("botMouth");
       if (mouth) mouth.style.transform = "scaleY(1)";
@@ -4194,8 +4228,9 @@ RULES:
     };
 
     u.onerror = () => {
-      isSpeaking = false;
+      isSpeaking = false; window.__garrfFaceSpeaking = false;
       window.__garrfFaceSpeaking = false;
+      window.__garrfSyncOriginalMitrSpeaking?.(false);
       clearInterval(talkAnimationInterval);
     };
 
@@ -4559,5 +4594,382 @@ RULES:
  requestAnimationFrame(draw);
 })();
 </script>
+<script id="garrf-three-face-sets-integrated-v20">
+(function(){
+ 'use strict';
+ const gifFiles={rupali:'charandas-rupali.gif',mitaly:'charandas-mitaly.gif',noori:'charandas-noori.gif',merry:'charandas-merry.gif',archana:'charandas-archana.gif',hanuman:'charandas-hanuman.gif',bhimsen:'charandas-bhimsen.gif',anand:'charandas-anand.gif'};
+ const palettes={
+  rupali:{id:'hema',gender:'female',themeColor:'#f59e0b',glowColor:'rgba(245,158,11,.58)'},
+  mitaly:{id:'mitaly',gender:'female',themeColor:'#ec4899',glowColor:'rgba(236,72,153,.58)'},
+  noori:{id:'noori',gender:'female',themeColor:'#22c8c2',glowColor:'rgba(34,200,194,.58)'},
+  merry:{id:'merry',gender:'female',themeColor:'#a78bfa',glowColor:'rgba(167,139,250,.58)'},
+  archana:{id:'archana',gender:'female',themeColor:'#c77b45',glowColor:'rgba(199,123,69,.58)'},
+  bhimsen:{id:'bhimsen',gender:'male',themeColor:'#3b82f6',glowColor:'rgba(59,130,246,.58)'},
+  anand:{id:'anand',gender:'male',themeColor:'#10b981',glowColor:'rgba(16,185,129,.58)'}
+ };
+ const canvas=document.getElementById('mitrOriginalCanvas');
+ const ctx=canvas?canvas.getContext('2d'):null;
+ let blink=0,blinking=false,pupilOffset={x:0,y:0},glitterAngle=0,mouthWaveTick=0,activeKey='mitaly',currentMood='cheerful',rafId=null;
+ let isSpeaking=false;
+ const COMPANIONS=palettes;
+ if(ctx){
+  setInterval(()=>{if(!blinking&&Math.random()>.35){blinking=true;blink=0}},3200);
+  setInterval(()=>{pupilOffset.x=(Math.random()-.5)*10;pupilOffset.y=(Math.random()-.5)*6},2500);
+ }
+ function drawGlitter(x, y, radius, color) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(glitterAngle);
+      ctx.fillStyle = color || '#ffffff';
+      ctx.shadowColor = color || '#ffffff';
+      ctx.shadowBlur = 10;
+
+      ctx.beginPath();
+      for (let i = 0; i < 4; i++) {
+        ctx.lineTo(Math.cos((i * Math.PI) / 2) * radius, Math.sin((i * Math.PI) / 2) * radius);
+        ctx.lineTo(Math.cos((i * Math.PI) / 2 + Math.PI / 4) * (radius * 0.3), Math.sin((i * Math.PI) / 2 + Math.PI / 4) * (radius * 0.3));
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+function renderFemaleIndianFace(p, mood) {
+      const cx = canvas.width / 2;
+      const cy = 115;
+      const eyeSpacing = 90;
+      const eyeW = 46;
+      const eyeH = 34;
+
+      let curEyeH = eyeH;
+      if (blinking) curEyeH = eyeH * (1 - Math.sin(blink * Math.PI));
+
+      // 1. Red Bindi with Shimmer Border
+      ctx.save();
+      const bindiY = cy - 42;
+      const bindiRadius = 8;
+      ctx.fillStyle = '#dc2626';
+      ctx.shadowColor = '#ef4444';
+      ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.arc(cx, bindiY, bindiRadius, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = (p.id === 'hema') ? '#fbbf24' : '#fbcfe8';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+
+      drawGlitter(cx, bindiY, 4, '#fff');
+      ctx.restore();
+
+      // 2. Eyes
+      [-1, 1].forEach(dir => {
+        const ex = cx + dir * eyeSpacing;
+        const ey = cy - 6;
+
+        ctx.save();
+        ctx.translate(ex, ey);
+
+        ctx.strokeStyle = p.themeColor;
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+        ctx.shadowColor = p.glowColor;
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.moveTo(-eyeW * 0.7, -curEyeH * 0.95);
+        ctx.quadraticCurveTo(0, -curEyeH * 1.35, eyeW * 0.75, -curEyeH * 0.85);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(-eyeW * 0.75, 0);
+        ctx.quadraticCurveTo(0, -curEyeH * 0.8, eyeW * 0.75, 0);
+        ctx.quadraticCurveTo(0, curEyeH * 0.8, -eyeW * 0.75, 0);
+        ctx.closePath();
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+        ctx.shadowColor = p.glowColor;
+        ctx.shadowBlur = 16;
+        ctx.fill();
+
+        ctx.save();
+        ctx.clip();
+        ctx.fillStyle = p.themeColor;
+        ctx.beginPath();
+        ctx.arc(pupilOffset.x * 0.8, pupilOffset.y * 0.6, 14, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(pupilOffset.x * 0.8, pupilOffset.y * 0.6, 7.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(pupilOffset.x * 0.8 - 4, pupilOffset.y * 0.6 - 4, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        ctx.strokeStyle = p.themeColor;
+        ctx.lineWidth = 2.5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(eyeW * 0.6, -curEyeH * 0.3);
+        ctx.quadraticCurveTo(eyeW * 0.85, -curEyeH * 0.7, eyeW * 1.05, -curEyeH * 0.85);
+        ctx.moveTo(eyeW * 0.45, -curEyeH * 0.5);
+        ctx.quadraticCurveTo(eyeW * 0.65, -curEyeH * 0.95, eyeW * 0.8, -curEyeH * 1.1);
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(244, 114, 182, 0.35)';
+        ctx.beginPath();
+        ctx.ellipse(0, curEyeH + 16, 20, 6, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      });
+
+      // 3. Indian Nath (Nose Ring)
+      const noseX = cx - 14;
+      const noseY = cy + 26;
+      ctx.save();
+      ctx.translate(noseX, noseY);
+
+      ctx.strokeStyle = (p.id === 'hema') ? '#f59e0b' : '#f472b6';
+      ctx.lineWidth = 2.5;
+      ctx.shadowColor = (p.id === 'hema') ? '#fbbf24' : '#ec4899';
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.arc(0, 0, 9, 0.4, Math.PI * 1.85, false);
+      ctx.stroke();
+
+      const gemColor = (p.id === 'hema') ? '#ef4444' : '#38bdf8';
+      ctx.fillStyle = gemColor;
+      ctx.shadowColor = gemColor;
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.arc(-7, 5, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      drawGlitter(-7, 5, 4.5, '#ffffff');
+      ctx.restore();
+
+      renderMouthAndLips(cx, cy + 62, p, mood, true);
+    }
+
+function renderMaleIndianFace(p, mood) {
+      const cx = canvas.width / 2;
+      const cy = 115;
+      const eyeSpacing = 92;
+      const eyeW = 48;
+      const eyeH = 30;
+
+      let curEyeH = eyeH;
+      if (blinking) curEyeH = eyeH * (1 - Math.sin(blink * Math.PI));
+
+      // 1. Male Tilak
+      ctx.save();
+      if (p.id === 'bhimsen') {
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 3.5;
+        ctx.lineCap = 'round';
+        ctx.shadowColor = '#eab308';
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.moveTo(cx - 9, cy - 56);
+        ctx.lineTo(cx - 9, cy - 38);
+        ctx.quadraticCurveTo(cx, cy - 28, cx + 9, cy - 38);
+        ctx.lineTo(cx + 9, cy - 56);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#dc2626';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - 52);
+        ctx.lineTo(cx, cy - 34);
+        ctx.stroke();
+      } else {
+        ctx.strokeStyle = '#dc2626';
+        ctx.lineWidth = 3.5;
+        ctx.lineCap = 'round';
+        ctx.shadowColor = '#f87171';
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - 50);
+        ctx.lineTo(cx, cy - 34);
+        ctx.stroke();
+
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(cx, cy - 31, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // 2. Male Eyes
+      [-1, 1].forEach(dir => {
+        const ex = cx + dir * eyeSpacing;
+        const ey = cy - 6;
+
+        ctx.save();
+        ctx.translate(ex, ey);
+
+        ctx.strokeStyle = p.themeColor;
+        ctx.lineWidth = 4.2;
+        ctx.lineCap = 'round';
+        ctx.shadowColor = p.glowColor;
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.moveTo(-eyeW * 0.75, -curEyeH * 1.05);
+        ctx.lineTo(eyeW * 0.75, -curEyeH * 0.85);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.roundRect(-eyeW * 0.7, -curEyeH * 0.6, eyeW * 1.4, curEyeH * 1.2, [8]);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+        ctx.shadowColor = p.glowColor;
+        ctx.shadowBlur = 16;
+        ctx.fill();
+
+        ctx.save();
+        ctx.clip();
+        ctx.fillStyle = p.themeColor;
+        ctx.beginPath();
+        ctx.arc(pupilOffset.x * 0.8, pupilOffset.y * 0.6, 14, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(pupilOffset.x * 0.8, pupilOffset.y * 0.6, 7, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(pupilOffset.x * 0.8 - 4, pupilOffset.y * 0.6 - 4, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        ctx.restore();
+      });
+
+      // 3. Bhimsen's Moustache
+      if (p.id === 'bhimsen') {
+        ctx.save();
+        ctx.translate(cx, cy + 40);
+        ctx.strokeStyle = p.themeColor;
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        ctx.shadowColor = p.glowColor;
+        ctx.shadowBlur = 14;
+
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(-22, 10, -42, -2);
+        ctx.quadraticCurveTo(-48, -8, -44, -14);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(22, 10, 42, -2);
+        ctx.quadraticCurveTo(48, -8, 44, -14);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      renderMouthAndLips(cx, cy + 62, p, mood, false);
+    }
+
+function renderMouthAndLips(cx, cy, p, mood, isFemale) {
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      mouthWaveTick += 0.08;
+
+      if (isSpeaking) {
+        const barCount = 5;
+        const spacing = 9;
+        ctx.fillStyle = p.themeColor;
+        ctx.shadowColor = p.glowColor;
+        ctx.shadowBlur = 12;
+        for (let i = 0; i < barCount; i++) {
+          const x = (i - 2) * spacing;
+          const h = 8 + Math.sin(mouthWaveTick * 3 + i * 0.9) * 12;
+          ctx.beginPath();
+          ctx.roundRect(x - 2, -h / 2, 4.5, Math.max(h, 4), [2]);
+          ctx.fill();
+        }
+      } else {
+        ctx.strokeStyle = p.themeColor;
+        ctx.lineWidth = 3.2;
+        ctx.lineCap = 'round';
+        ctx.shadowColor = p.glowColor;
+        ctx.shadowBlur = 12;
+
+        if (mood === 'sad' || mood === 'sick') {
+          ctx.beginPath();
+          ctx.arc(0, 10, 18, Math.PI + 0.35, -0.35, false);
+          ctx.stroke();
+        } else if (mood === 'commotion' || mood === 'displeasure') {
+          ctx.beginPath();
+          ctx.moveTo(-18, 0);
+          ctx.lineTo(18, 0);
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.arc(0, -6, 22, 0.2, Math.PI - 0.2, false);
+          ctx.stroke();
+
+          if (isFemale) {
+            ctx.fillStyle = 'rgba(244, 114, 182, 0.35)';
+            ctx.beginPath();
+            ctx.arc(0, -6, 20, 0.25, Math.PI - 0.25, false);
+            ctx.fill();
+          }
+        }
+      }
+
+      ctx.restore();
+    }
+ function renderOriginalMitr(){
+  if(!ctx||!canvas)return;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  if(blinking){blink+=.14;if(blink>=1)blinking=false;}
+  glitterAngle+=.04;
+  const selected=COMPANIONS[activeKey]||COMPANIONS.mitaly;
+  isSpeaking=!!(window.__garrfFaceSpeaking || (window.speechSynthesis&&window.speechSynthesis.speaking));
+  if((document.getElementById('faceSetSelect')||{}).value==='digital' && activeKey!=='hanuman'){
+   if(selected.gender==='female')renderFemaleIndianFace(selected,currentMood);else renderMaleIndianFace(selected,currentMood);
+  }
+  rafId=requestAnimationFrame(renderOriginalMitr);
+ }
+ function activePersona(){return (document.getElementById('mitrPersonaSelect')||{}).value||'mitaly'}
+ function updateDigitalPersona(){activeKey=activePersona();const hanuman=document.getElementById('mitrOriginalHanuman');if(hanuman){hanuman.hidden=activeKey!=='hanuman';}if(canvas)canvas.style.display=activeKey==='hanuman'?'none':'block';}
+ function setFaceSet(mode){
+  mode=['mitr','reference','digital'].includes(mode)?mode:'mitr';
+  const head=document.getElementById('botHead'),classic=document.getElementById('mitrFaceCanvas'),gif=document.getElementById('referenceFaceGif'),digital=document.getElementById('digitalFaceLayer'),sel=document.getElementById('faceSetSelect');
+  if(sel)sel.value=mode;
+  if(head){head.classList.toggle('reference-mode',mode==='reference');head.classList.toggle('digital-mode',mode==='digital');}
+  if(classic)classic.style.visibility=mode==='mitr'?'visible':'hidden';
+  if(gif){if(mode==='reference'){gif.src='./'+(gifFiles[activePersona()]||gifFiles.mitaly);gif.hidden=false;}else{gif.hidden=true;gif.removeAttribute('src');}}
+  if(digital){digital.hidden=mode!=='digital';if(mode==='digital')updateDigitalPersona();}
+  if(mode==='digital' && activePersona()!=='hanuman'){if(rafId===null)rafId=requestAnimationFrame(renderOriginalMitr);}
+  else if(rafId!==null){cancelAnimationFrame(rafId);rafId=null;if(ctx&&canvas)ctx.clearRect(0,0,canvas.width,canvas.height);}
+  try{localStorage.setItem('garrf_face_set_v20',mode)}catch(e){}
+ }
+ window.setFaceSet=setFaceSet;
+ const priorPersona=window.setMitrPersona;
+ window.setMitrPersona=function(name){if(typeof priorPersona==='function')priorPersona(name);activeKey=name in palettes?name:'mitaly';const mode=(document.getElementById('faceSetSelect')||{}).value||'mitr';if(mode==='reference'||mode==='digital')setFaceSet(mode);};
+ document.addEventListener('DOMContentLoaded',function(){
+  let mode='mitr';try{mode=localStorage.getItem('garrf_face_set_v20')||'mitr'}catch(e){}
+  updateDigitalPersona();setFaceSet(mode);
+ });
+})();
+</script>
+<style id="garrf-digital-face-set-v18">
+.digital-face-layer{position:absolute;inset:0;z-index:14;display:flex;align-items:center;justify-content:center;overflow:hidden;pointer-events:none;background:transparent}
+.digital-face-layer[hidden]{display:none!important}
+#botHead.digital-mode{background:transparent!important;border:0!important;border-radius:0!important;box-shadow:0 0 28px rgba(42,180,255,.12)!important;overflow:hidden!important}
+#mitrOriginalCanvas{display:block;width:100%;height:100%;object-fit:fill;background:transparent}
+#mitrOriginalHanuman{display:block;width:100%;height:100%;object-fit:contain;background:transparent}
+#mitrOriginalHanuman[hidden]{display:none!important}
+</style>
 </body>
 </html>
