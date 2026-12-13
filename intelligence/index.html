@@ -1,9 +1,8 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<!-- GARRF Charan Das v14: university-selectable MITR face styles, per-account Drive history controls and PWA support. -->
+<!-- AI Charan Das Studio v26: university-selectable MITR face styles, per-account Drive history controls and PWA support. -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="theme-color" content="#0b1528" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -17,7 +16,7 @@
 <link id="dynamicFavicon" rel="icon" type="image/png" href="./charandas-humanoid-512.png" />
 <link id="dynamicAppleIcon" rel="apple-touch-icon" href="./charandas-humanoid-192.png" />
 <link rel="manifest" href="./charandas-pwa-manifest.json" />
-<title>Charan Das — GARRF AI Companion | Made in India</title>
+<title>AI Charan Das Studio — The Brain for Your Robots | GARRF</title>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&family=Nunito:wght@600;800&family=JetBrains+Mono:wght@600;800&display=swap" rel="stylesheet">
 <style>
   :root {
@@ -1218,6 +1217,15 @@
   .face-display-controls .face-control-label[for="mitrFaceStyleSelect"],#mitrFaceStyleSelect{display:none!important}
   @media(max-width:560px){#mitrPersonaSelect{min-width:160px!important;max-width:48vw!important}}
 </style>
+
+<style id="charandas-public-buddy-mode">
+  /* Anonymous visitors see the public companion, not account-management controls. */
+  body.public-buddy-mode .persona-active-pill,
+  body.public-buddy-mode .header-status-group button[onclick="openProfileModal()"],
+  body.public-buddy-mode .header-status-group button[onclick="openRAGStorageModal()"],
+  body.public-buddy-mode #driveSyncBtn,
+  body.public-buddy-mode #aiModeBtn { display:none !important; }
+</style>
 </head>
 <body>
 
@@ -1266,7 +1274,7 @@
     </label>
   </div>
 </header>
-<div class="garrf-origin-ribbon">🇮🇳 MADE IN INDIA · A GARRF FOUNDATION INITIATIVE · <a href="https://garrf.in" target="_blank" rel="noopener">garrf.in</a> · Developed by Dr. Annamdas Venu Gopal Madhav</div>
+<div class="garrf-origin-ribbon"><strong>AI CHARAN DAS STUDIO — THE BRAIN FOR YOUR ROBOTS</strong> · 🇮🇳 MADE IN INDIA · Gopalkrishna Advanced Rural Research Foundation (GARRF) · <a href="https://garrf.in" target="_blank" rel="noopener">garrf.in</a> · Developed by Dr. Annamdas Venu Gopal Madhav</div>
 
 <!-- Live Persona, Custom Name & Rich Indian Male/Female Voice Bar -->
 <div class="persona-quick-bar">
@@ -1308,6 +1316,7 @@
     <option value="mitr">Set 1 · MITR Natural</option>
     <option value="reference">Set 2 · Animated Reference Faces</option>
     <option value="digital">Set 3 · Original MITR Digital Faces</option>
+     <option value="heritage">Set 4 · SitaRam-inspired Heritage</option>
   </select>
   <label class="face-control-label" for="mitrPersonaSelect">COMPANION</label>
   <label class="face-control-label" for="mitrFaceStyleSelect">FACE DESIGN</label>
@@ -1333,7 +1342,17 @@
     <div class="bot-body-wrapper" id="botWrapper" onclick="onBuddyClick(event)" title="Click me to chat anytime!">
       <div class="bot-head mitr-inspired-head" id="botHead"><canvas id="mitrFaceCanvas" width="600" height="600" aria-label="Animated GARRF Indian companion face"></canvas>
         <img id="referenceFaceGif" class="reference-face-gif" alt="Selected reference companion face" hidden>
-        <div id="digitalFaceLayer" class="digital-face-layer" hidden aria-label="Original MITR digital face renderer"><canvas id="mitrOriginalCanvas" width="260" height="250" aria-label="Original MITR animated Indian face"></canvas><img id="mitrOriginalHanuman" alt="Hanuman traditional animated face" src="./charandas-hanuman.gif" hidden></div></div>
+        <div id="digitalFaceLayer" class="digital-face-layer" hidden aria-label="Original MITR digital face renderer"><canvas id="mitrOriginalCanvas" width="260" height="250" aria-label="Original MITR animated Indian face"></canvas><img id="mitrOriginalHanuman" alt="Hanuman traditional animated face" src="./charandas-hanuman.gif" hidden></div>
+        <div id="heritageFaceLayer" class="heritage-face-layer" hidden aria-label="Set 4 SitaRam-inspired expressive heritage face">
+          <div class="heritage-crown"><span class="heritage-jewel"></span></div>
+          <div class="heritage-brow left"></div><div class="heritage-brow right"></div>
+          <div class="heritage-eye left"><span class="heritage-pupil"></span><i></i></div>
+          <div class="heritage-eye right"><span class="heritage-pupil"></span><i></i></div>
+          <div class="heritage-nose"></div>
+          <div class="heritage-cheek left"></div><div class="heritage-cheek right"></div>
+          <div class="heritage-mouth"><span></span></div>
+          <div class="heritage-chin-glow"></div>
+        </div></div>
 
       <div class="bot-neck"></div>
 
@@ -1359,7 +1378,7 @@
       <span class="q-tag">Q)</span> <span id="queryText">Hello!</span>
     </div>
     <div class="dialogue-row reply" id="replyRow">
-      <span class="re-tag">Re)</span> <span id="replyText">Namaste! I am Charan Das, a GARRF-origin AI companion made in India. You start logged out. Choose an intelligence mode to connect; shared offline fallback knowledge remains available.</span>
+      <span class="re-tag">Re)</span> <span id="replyText">Namaste! I am Charan Das, the GARRF brain for robots. My bot colleagues can help with specialist questions too. Ask me anything, buddy!</span>
     </div>
     <div class="action-links-row" id="dialogueLinksRow"></div>
   </div>
@@ -1844,6 +1863,102 @@
   // These built-in entries are the shared offline fallback RAG used by both login modes.
   const SHARED_FALLBACK_RAG_IDS = new Set(ragStore.entries.map(entry => entry.id));
 
+  // Public Buddy is deliberately volatile: it is held only in page memory,
+  // is never written to GARRF/Drive/localStorage, and disappears on reload.
+  let publicBuddySessionLog = [];
+  let publicBuddyProfile = { preferredName: "" };
+  let suppressSpeechUntilNextUserInput = false;
+  let publicBuddyKnowledgeEntries = [];
+
+  const PUBLIC_BUDDY_INTRO = "Namaste! I am Charan Das, the GARRF brain for robots and one member of the GARRF AI companion family. I do not know you yet, so please introduce yourself or simply chat with me. I can share public GARRF information and help you find the right specialist. My brother SitaRam knows the virtual-lab catalogue in greater detail, my sister Prakruthi helps with enquiries and lab access, and WhatsGARRF lets you explore our other bot colleagues individually. This is a temporary open Buddy session.";
+
+  function publicBuddyTokens(value) {
+    return String(value || "").toLowerCase().normalize("NFKD")
+      .replace(/[^a-z0-9+.-]+/g, " ").trim().split(/\s+/)
+      .filter(w => w.length > 2 && !/^(the|and|for|with|you|are|what|how|can|does|tell|about|please|have|your|from|that|this|there|they|their|into|want|need|show|give|find|me|do|is|in|of|to)$/i.test(w));
+  }
+
+  function publicBuddyFindEntry(q) {
+    const query = String(q || "").toLowerCase();
+    const qTokens = publicBuddyTokens(query);
+    let best = null, bestScore = 0;
+    for (const entry of publicBuddyKnowledgeEntries) {
+      if (!entry || entry.private || entry.founderOnly) continue;
+      const fields = [entry.intent, entry.question, entry.keywords, entry.answer].filter(Boolean).join(" ").toLowerCase();
+      const tokens = new Set(publicBuddyTokens(fields));
+      let score = 0;
+      for (const token of qTokens) if (tokens.has(token)) score += token.length >= 7 ? 2.2 : 1;
+      const intent = String(entry.intent || "").toLowerCase();
+      const question = String(entry.question || "").toLowerCase();
+      if (intent && query.includes(intent)) score += 7;
+      if (question && query.includes(question)) score += 8;
+      if (entry.id === "experiment_count" && /how many|number of|count|total/.test(query) && /experiment|lab/.test(query)) score += 9;
+      if (entry.id === "whatsgarrf_other_bots" && /other bots|bot colleagues|meet.*bots|which bots/.test(query)) score += 7;
+      if (entry.id === "prakruthi_specialist" && /admission|scholarship|enrol|enroll|student enquiry/.test(query)) score += 8;
+      if (entry.id === "sitaram_specialist" && /specific experiment|exact experiment|experiment name|lab link/.test(query)) score += 6;
+      if (score > bestScore) { best = entry; bestScore = score; }
+    }
+    return bestScore >= 2.2 ? best : null;
+  }
+
+  function publicBuddyReply(userText, q) {
+    const rememberName = q.match(/\b(?:my name is|call me|i am|i'm)\s+([a-z][a-z .'-]{1,40})/i);
+    if (rememberName && !/^(fine|good|okay|ok|happy|sad|tired|here)$/i.test(rememberName[1].trim())) {
+      publicBuddyProfile.preferredName = rememberName[1].trim().replace(/[.!?]+$/, "");
+      return { answer: `It is lovely to meet you, ${publicBuddyProfile.preferredName}. I will use that name during this visit. What would you like to explore?`, links: [] };
+    }
+    if (/\b(hi|hello|hey|namaste|good morning|good afternoon|good evening)\b/i.test(q))
+      return { answer: `Namaste${publicBuddyProfile.preferredName ? " " + publicBuddyProfile.preferredName : ""}! I am Charan Das, the brain for robots. What would you like to talk about today?`, links: [] };
+    if (/\b(how are you|how r u|how do you feel)\b/i.test(q))
+      return { answer: "I am here and ready to listen, buddy. I do not have feelings like a human, but I can keep you company. How are you doing?", links: [] };
+    if (/\b(thank you|thanks|thank u)\b/i.test(q))
+      return { answer: `You are welcome${publicBuddyProfile.preferredName ? ", " + publicBuddyProfile.preferredName : ""}! I am glad to help. What else is on your mind?`, links: [] };
+    if (/\b(fuck|fucking|shit|bullshit|damn|bastard|idiot|stupid)\b/i.test(q))
+      return { answer: "You can speak openly with me. I will not take strong language personally or lecture you. Tell me what is bothering you, buddy.", links: [] };
+    if (/\b(profile|about me|know me|who am i)\b/i.test(q))
+      return { answer: "I do not know your personal profile yet. You can tell me your name, interests or what you do, one detail at a time. I will use it only during this temporary visit.", links: [] };
+
+    const entry = publicBuddyFindEntry(q);
+    if (entry) return {
+      answer: String(entry.answer || entry.text || entry.content || ""),
+      links: Array.isArray(entry.links) ? entry.links.filter(x => x && /^https:\/\//i.test(x.url || "")).slice(0, 4) : []
+    };
+
+    if (/\b(country|countries|continent|continents)\b/i.test(q))
+      return { answer: "There are seven commonly recognised continents: Africa, Antarctica, Asia, Europe, North America, South America and Australia, sometimes called Oceania. Ask me about a particular country and I can share basic facts.", links: [] };
+    if (/\b(currency|currencies|money of|rupee|dollar|euro|yen)\b/i.test(q))
+      return { answer: "Countries use different currencies. India uses the Indian rupee, the United States uses the US dollar, the United Kingdom uses pound sterling, Japan uses the yen and many European Union countries use the euro. I may not know every current exchange rate.", links: [] };
+    if (/\b(body parts|human body|body part|organs)\b/i.test(q))
+      return { answer: "The human body has several major systems. Familiar organs and structures include the brain, heart, lungs, liver, kidneys, stomach, bones, muscles, skin and sensory organs. Ask about one and I can explain its basic function.", links: [] };
+    if (/\b(time zone|time zones|utc|gmt)\b/i.test(q))
+      return { answer: "Time zones describe local time around the world. India uses Indian Standard Time, UTC plus five hours and thirty minutes. Ask me about a city if you want help understanding its time zone.", links: [] };
+
+    return { answer: `I do not have a verified answer to that yet${publicBuddyProfile.preferredName ? ", " + publicBuddyProfile.preferredName : ""}. I would rather be honest than guess. If it is about a GARRF experiment, my brother SitaRam may know the exact details. For admissions, scholarships or enquiries, my sister Prakruthi can guide you. You can also explore our other colleagues on WhatsGARRF.`, links: [
+      { label: "Ask SitaRam about experiments", url: "https://garrf.in/kalam-zero-lab/sitaram.html" },
+      { label: "Contact Prakruthi", url: "https://garrf.in/ai_assistants/prakruthi.html" },
+      { label: "Explore WhatsGARRF bots", url: "https://garrf.in/WhatsGARRF/" }
+    ] };
+  }
+
+  async function handlePublicBuddyInteraction(userText, normalizedQuestion) {
+    const result = publicBuddyReply(userText, normalizedQuestion);
+    const reply = result.answer;
+    publicBuddySessionLog.push({ at: new Date().toISOString(), user: userText, reply });
+    if (publicBuddySessionLog.length > 60) publicBuddySessionLog.shift();
+    displayQA(userText, reply, result.links || []);
+    botSpeak(reply);
+  }
+
+  async function loadPublicBuddyKnowledgeFile() {
+    try {
+      const response = await fetch("./charandas-public-buddy-rag.json?v=2", { cache: "no-store" });
+      if (!response.ok) return;
+      const data = await response.json();
+      const entries = Array.isArray(data) ? data : (Array.isArray(data.entries) ? data.entries : []);
+      publicBuddyKnowledgeEntries = entries.filter(e => e && typeof e === "object" && !e.private && !e.founderOnly);
+    } catch (e) { /* Built-in public fallback remains available. */ }
+  }
+
   function retainOnlySharedRAGForClientMode() {
     // Client/Courtesy sessions receive only the built-in shared fallback.
     // Founder profile entries, private Gita archive entries, episodes and history stay out.
@@ -2295,23 +2410,80 @@
   });
 
   async function installCompanionApp() {
-    if (deferredInstallPrompt) {
-      deferredInstallPrompt.prompt();
-      await deferredInstallPrompt.userChoice.catch(() => {});
-      deferredInstallPrompt = null;
-      return;
-    }
-    document.getElementById("modalTitle").innerText = "🤖 Install Charan Das on a Robot or Device";
+    document.getElementById("modalTitle").innerText = "🤖 AI Charan Das Studio — Robot Installation";
     document.getElementById("modalBody").innerHTML = `
-      <div style="text-align:center; margin-bottom:12px;">
-        <img src="${window._generatedColorfulLogo}" alt="App Logo" style="width:96px; height:96px; border-radius:22px; box-shadow:0 0 20px rgba(0,240,255,0.4);" />
+      <div style="text-align:center;margin:0 auto 14px;max-width:620px">
+        <div style="font-size:22px;font-weight:900;color:#8fe8ff">THE BRAIN FOR YOUR ROBOTS</div>
+        <p style="margin:6px 0">Choose how you want to use Charan Das. You can begin with Level 1 and add hardware later.</p>
       </div>
-      <p><strong>Internet-connected robot, Android phone/tablet or robot head display:</strong> Open this GARRF page in Chrome or another supported browser, then choose <strong>Install on Robot</strong> or browser menu (⋮) → <strong>Install app</strong> / <strong>Add to Home screen</strong>. Confirm. The 🤖 Charan Das icon will appear on the device home screen or app list. On desktop Chromium, use the install icon in the address bar when offered.</p>
-      <p><strong>iPhone (Safari):</strong> Tap <strong>Share</strong> (□↑) → <strong>Add to Home Screen</strong>.</p>
-      <p><strong>First use on the humanoid:</strong> Open the installed 🤖 app and sign in on that phone with the appropriate Client, Guest or Founder credentials. On a private robot phone, select <strong>Remember this private device</strong> where offered. The secure Worker sets an HttpOnly session cookie; passwords are never copied from your computer or saved in page storage. The remembered session still expires according to the selected access policy.</p>
-      <p><strong>Raspberry Pi:</strong> Use Chromium in kiosk mode and install/add the page as an app where supported. <strong>ESP32:</strong> use it as a Wi-Fi controller or serve a lightweight device page; most ESP32 boards cannot run this full browser application. <strong>Arduino:</strong> use a Raspberry Pi/phone/PC as the browser host and Arduino as the sensor/actuator controller. <strong>Humanoid:</strong> use a phone/tablet/single-board computer as the head display and a separate motor controller. Hardware motion needs a separately configured, safety-tested bridge.</p>
-      <p><strong>Important:</strong> Installation creates a web app shortcut/PWA from the secure <code>https://garrf.in</code> page; it does not create an APK or flash firmware onto a microcontroller. AI, sign-in, and Google Drive require internet access and valid authorisation. The help menu remains available after installation if the help files are kept beside the main HTML on the server.</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
+        <label style="display:block;padding:14px;border:1px solid #55cfe8;border-radius:14px;background:#102b40;color:#eefaff;cursor:pointer">
+          <input type="radio" name="charanRobotLevel" value="level1" checked style="margin-right:8px">
+          <strong>LEVEL 1 — Conversational Charan Das</strong>
+          <p>Talk naturally, ask questions and use the companion on a phone, computer or robot display. No sensors, servos or hardware bridge required. No seven-day expiry for this robot Level 1 installation.</p>
+        </label>
+        <label style="display:block;padding:14px;border:1px solid #c99d54;border-radius:14px;background:#302719;color:#fff5df;cursor:pointer">
+          <input type="radio" name="charanRobotLevel" value="level2" style="margin-right:8px">
+          <strong>LEVEL 2 — Robot Intelligence & Hardware</strong>
+          <p>Optional integration for sensors, cameras, microphones, servos, motors and movement. Requires compatible hardware, a configured bridge/adapter and safety checks before commands can run.</p>
+        </label>
+      </div>
+      <div style="margin-top:14px;padding:13px;border:1px solid rgba(125,211,252,.35);border-radius:12px;background:#0b2032">
+        <strong>Where should the AI run?</strong>
+        <select id="charanAIRuntimeChoice" style="display:block;width:100%;margin:8px 0;padding:10px;border-radius:8px;background:#102b40;color:#fff;border:1px solid #5bcbe3">
+          <option value="onboard">On the robot's onboard computer</option>
+          <option value="local">On a locally connected private computer/server</option>
+          <option value="online" selected>Online AI services (owner-authorised)</option>
+          <option value="hybrid">Combination chosen by the owner</option>
+        </select>
+        <p id="charanRuntimeNote" style="margin:6px 0;font-size:13px">Online mode needs an internet connection. Use only services and access permissions approved by the owner.</p>
+        <strong>For Level 2, permissions stay separate:</strong>
+        <p style="margin:5px 0;font-size:13px">Sensors · Camera · Microphone · Internet/cloud · Motors/servos. Each must be explicitly enabled by the owner. Offline mode must not silently send data to cloud services.</p>
+      </div>
+      <div style="margin-top:14px;font-size:13px;line-height:1.55">
+        <strong>Hardware readiness and safety:</strong> Charan Das must not invent sensor readings or claim a movement happened without a real controller response. A movement request must be checked against the robot's configured joints, limits, balance/stability and emergency-stop state. If hardware or a safety check is missing, the command must be refused or explained—not guessed. The owner remains responsible for physical assembly and supervision.
+      </div>
+      <div style="margin-top:12px">
+        <strong>Install the conversational app:</strong>
+        <p>Open this GARRF page in Chrome or another supported browser and choose <strong>Install app</strong> / <strong>Add to Home screen</strong>. On iPhone Safari: Share → Add to Home Screen. On Raspberry Pi, use Chromium kiosk mode. ESP32/Arduino boards normally act as controllers; a phone, Pi or PC may be needed to host the browser and AI interface.</p>
+        <p><strong>Important:</strong> This HTML/PWA installation provides Level 1. It does not by itself connect sensors, drive servos, flash firmware, or prove that Level 2 hardware is ready. Level 2 remains an integration step requiring a compatible, tested hardware bridge.</p>
+      </div>
+      <button id="charanConfirmInstall" type="button" style="padding:10px 16px;border:1px solid #58d3e8;border-radius:10px;background:#123b53;color:white;font-weight:800;cursor:pointer">Confirm selection & Install app</button>
+      <p style="font-size:12px;opacity:.8;margin-top:10px">Gopalkrishna Advanced Rural Research Foundation (GARRF, garrf.in) · Made in India · Copyright © Dr. Annamdas Venu Gopal Madhav, GARRF, 2026.</p>
     `;
+    const confirmInstall = document.getElementById("charanConfirmInstall");
+    if (confirmInstall) confirmInstall.addEventListener("click", async function () {
+      const level = document.querySelector('input[name="charanRobotLevel"]:checked');
+      const runtime = document.getElementById("charanAIRuntimeChoice");
+      const note = document.getElementById("charanRuntimeNote");
+      const chosenLevel = level ? level.value : "level1";
+      if (chosenLevel === "level2") {
+        note.textContent = "Level 2 selected. Hardware integration is not activated by this HTML alone. Validate the robot adapter, sensor map, actuator limits, balance checks and emergency stop before enabling physical control.";
+      } else {
+        note.textContent = "Level 1 selected. Conversational Charan Das works without sensors, servos or hardware integration. There is no seven-day expiry for robot Level 1.";
+      }
+      if (runtime && runtime.value === "onboard") note.textContent += " Onboard AI requires sufficient local compute and a compatible installed model; the browser page alone does not supply one.";
+      else if (runtime && runtime.value === "local") note.textContent += " Local-server mode requires the owner's private computer/server and a configured local connection.";
+      else if (runtime && runtime.value === "hybrid") note.textContent += " Hybrid mode must follow the owner's explicit routing and privacy settings.";
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice.catch(() => {});
+        deferredInstallPrompt = null;
+      } else {
+        note.textContent += " If no install prompt appears, use the browser menu (⋮) and choose Install app or Add to Home screen.";
+      }
+    });
+    const runtimeSelect = document.getElementById("charanAIRuntimeChoice");
+    if (runtimeSelect) runtimeSelect.addEventListener("change", function () {
+      const note = document.getElementById("charanRuntimeNote");
+      const messages = {
+        onboard: "Onboard mode: AI runs on the robot only if its onboard computer has sufficient compute and a compatible local model. The HTML page alone does not provide that model.",
+        local: "Private local mode: AI runs on an owner-authorised computer/server connected locally to the robot.",
+        online: "Online mode: internet and owner-authorised AI services are required.",
+        hybrid: "Hybrid mode: the owner decides which tasks run locally and which may use authorised online services."
+      };
+      if (note) note.textContent = messages[this.value];
+    });
     document.getElementById("downloadLogoBtn").style.display = "inline-block";
     document.getElementById("infoModal").style.display = "flex";
   }
@@ -2354,12 +2526,25 @@
     const loginLabel = document.getElementById("loginBtnLabel");
     const logoutBtn = document.getElementById("logoutBtn");
     if (logoutBtn) logoutBtn.style.display = authenticated ? "inline-flex" : "none";
+    document.body.classList.toggle("public-buddy-mode", !authenticated);
+    if (!authenticated) {
+      const publicName = document.getElementById("headerUserName");
+      const publicPersona = document.getElementById("headerPersonaBadge");
+      if (publicName) publicName.textContent = "Visitor";
+      if (publicPersona) publicPersona.textContent = "Public Buddy";
+    }
     if (mode !== "courtesy") { const guestBadge=document.getElementById("guestSessionIndicator"); if(guestBadge)guestBadge.classList.remove("active"); }
     if (loginLabel) {
-      if (!authenticated) loginLabel.textContent = "Signed out";
+      if (!authenticated) loginLabel.textContent = "Public Buddy · No profile known";
       else loginLabel.textContent = (mode === "client" ? "Client Intel · " : mode === "courtesy" ? "Guest Trial · " : "GARRF Founder · ") + (username || (mode === "client" ? "Client" : mode === "courtesy" ? "Guest" : "Authenticated"));
       const founderBtn = document.getElementById("userLoginBtn");
       if (founderBtn) founderBtn.textContent = authenticated && mode === "garrf" ? "Founder Session Active" : "Founder Login · Dr Venu Gopal Madhav Annamdas";
+      if (authenticated) {
+        const activeName = document.getElementById("headerUserName");
+        const activePersona = document.getElementById("headerPersonaBadge");
+        if (activeName) activeName.textContent = userProfile.preferredName || username || "User";
+        if (activePersona) activePersona.textContent = `${userProfile.role || "Friend"} • ${userProfile.personaName || "Buddy"}`;
+      }
     }
   }
 
@@ -2571,9 +2756,35 @@
     }
   }
 
+  function stopBuddySpeechImmediately() {
+    suppressSpeechUntilNextUserInput = true;
+    pendingSpeechInterrupt = "";
+    handsFreeActive = false;
+    try { if (speechRec) speechRec.stop(); } catch (e) {}
+    try { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); } catch (e) {}
+    isSpeaking = false;
+    window.__garrfFaceSpeaking = false;
+    window.__garrfSyncOriginalMitrSpeaking?.(false);
+    if (talkAnimationInterval) { clearInterval(talkAnimationInterval); talkAnimationInterval = null; }
+    const mouth = document.getElementById("botMouth");
+    if (mouth) mouth.style.transform = "scaleY(1)";
+  }
+
   async function logoutCompanion() {
-    // Reflect the signed-out state immediately, even if the network is unavailable.
+    // Stop audio and listening before any network request. Logout must be silent.
+    stopBuddySpeechImmediately();
     clearGuestSessionIndicator();
+    // Revoke the page's local authenticated state immediately, before waiting
+    // for the network logout request. The public Buddy must not inherit Founder data.
+    userProfile.loggedIn = false;
+    userProfile.intelligenceMode = "";
+    intelligenceMode = "";
+    secureSessionToken = "";
+    secureSessionRole = "";
+    sessionSecrets = { accessMode: "founder", founderPasscode: "", personalApiKey: "", customWorkerUrl: "", clientWorkerUrl: "" };
+    googleDriveConnected = false;
+    if (driveAutoSyncTimer) { clearTimeout(driveAutoSyncTimer); driveAutoSyncTimer = null; }
+    retainOnlySharedRAGForClientMode();
     const base = SECURE_AUTH_WORKER_BASE;
     updateAuthControls(false);
     setAIModeState(false);
@@ -2583,7 +2794,9 @@
       userProfile.intelligenceMode = "";
       setAIModeState(false);
       updateAuthControls(false);
-      displayQA("Logged Out", "You are already logged out. Select an intelligence mode and sign in to continue.");
+      publicBuddySessionLog = [];
+      publicBuddyProfile = { preferredName: "" };
+      displayQA("Public Buddy", PUBLIC_BUDDY_INTRO);
       return;
     }
     secureSessionToken = "";
@@ -2601,7 +2814,7 @@
     userProfile.loggedIn = false;
     sessionSecrets = { accessMode: "founder", founderPasscode: "", personalApiKey: "", customWorkerUrl: "", clientWorkerUrl: "" };
     googleDriveConnected = false;
-    if (driveAutoSyncTimer) { clearInterval(driveAutoSyncTimer); driveAutoSyncTimer = null; }
+    if (driveAutoSyncTimer) { clearTimeout(driveAutoSyncTimer); driveAutoSyncTimer = null; }
     try {
       sessionStorage.removeItem("garrf_companion_session_secrets");
       localStorage.setItem("garrf_companion_profile_v2", JSON.stringify(userProfile));
@@ -2609,7 +2822,9 @@
     retainOnlySharedRAGForClientMode();
     setAIModeState(false);
     updateAuthControls(false);
-    displayQA("Logged Out", serverLogoutConfirmed ? "The secure Worker confirmed that your session was invalidated. The shared offline fallback RAG remains available; sign in again to use live AI." : "This browser has been locally signed out, but the server could not confirm session invalidation. Reconnect to the network and press Logout again before leaving this device. The shared offline fallback RAG remains available.");
+    publicBuddySessionLog = [];
+    publicBuddyProfile = { preferredName: "" };
+    displayQA("Public Buddy", PUBLIC_BUDDY_INTRO + (serverLogoutConfirmed ? " The secure session was invalidated." : " The browser has signed out locally; server logout could not be confirmed, so reconnect and press Logout again before leaving this device."));
   }
 
   function openCharanHelp(path) {
@@ -2671,7 +2886,31 @@ $("start").onclick=()=>{endpoint=$("endpoint").value.trim();mode=$("mode").value
 $("send").onclick=send;$("question").onkeydown=e=>{if(e.key==="Enter")send()};$("hide").onclick=()=>controls(false);$("robot").onclick=()=>{controls(!$("controls").classList.contains("show"));if($("controls").classList.contains("show"))$("question").focus()};document.onkeydown=e=>{if(e.key==="/"&&!$("stage").hidden){e.preventDefault();controls(true);$("question").focus()}};
 $("mic").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){status("VOICE INPUT NOT SUPPORTED · TYPE INSTEAD");return}if(rec){rec.stop();rec=null;return}rec=new SR();rec.lang="en-IN";rec.interimResults=false;rec.onstart=()=>status("LISTENING");rec.onresult=e=>{$("question").value=e.results[0][0].transcript;send()};rec.onerror=()=>status("VOICE INPUT UNAVAILABLE");rec.onend=()=>{rec=null;if(!busy)status("READY · TAP OR SPEAK")};rec.start()};
 })();
-<\/script></body></html>`;
+<\/script>
+<style id="garrf-set4-sitaram-inspired">
+#botHead.heritage-mode{background:radial-gradient(ellipse at 50% 32%,#fff8e8 0%,#ead8b8 42%,#b58c5c 100%)!important;border:5px solid #d6b36f!important;box-shadow:inset 0 8px 24px rgba(255,255,255,.85),0 0 34px rgba(239,190,92,.42)!important;overflow:hidden!important}
+.heritage-face-layer{position:absolute;inset:0;z-index:16;display:block;overflow:hidden;border-radius:inherit;pointer-events:none;background:radial-gradient(ellipse at 50% 42%,rgba(255,255,255,.28),transparent 62%)}
+.heritage-face-layer[hidden]{display:none!important}
+.heritage-crown{position:absolute;left:17%;right:17%;top:5%;height:15%;border-radius:50% 50% 12% 12%;border-top:7px solid #d4a94f;border-bottom:3px solid rgba(151,101,34,.55);background:linear-gradient(180deg,rgba(255,248,218,.75),rgba(190,142,65,.25));box-shadow:0 3px 12px rgba(122,78,25,.22)}
+.heritage-jewel{position:absolute;left:50%;top:2px;transform:translateX(-50%);width:19px;height:24px;border-radius:50% 50% 55% 55%;background:linear-gradient(145deg,#fff4b4,#c88b32 70%);box-shadow:0 0 13px rgba(255,221,128,.9)}
+.heritage-brow{position:absolute;top:35%;width:25%;height:5%;border-top:6px solid #644832;border-radius:50%}
+.heritage-brow.left{left:18%;transform:rotate(7deg)}.heritage-brow.right{right:18%;transform:rotate(-7deg)}
+.heritage-eye{position:absolute;top:40%;width:27%;height:13%;border-radius:50% 50% 48% 48%;background:linear-gradient(#fff,#dcecff);border:3px solid #76563c;box-shadow:inset 0 -5px 8px rgba(43,76,105,.18),0 0 12px rgba(255,255,255,.8);overflow:hidden;animation:heritageBlink 6s infinite}
+.heritage-eye.left{left:15%}.heritage-eye.right{right:15%}
+.heritage-pupil{position:absolute;left:42%;top:23%;width:35%;height:60%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#9bdcff 0 10%,#245b7c 25%,#132b43 72%);box-shadow:0 0 5px #fff}
+.heritage-eye i{position:absolute;left:12%;right:12%;top:8%;height:15%;border-radius:50%;background:rgba(255,255,255,.85)}
+.heritage-nose{position:absolute;left:46%;top:47%;width:9%;height:20%;border-right:4px solid rgba(132,91,57,.55);border-bottom:4px solid rgba(132,91,57,.42);border-radius:0 0 55% 0;transform:rotate(8deg)}
+.heritage-cheek{position:absolute;top:60%;width:19%;height:8%;border-radius:50%;background:rgba(231,112,100,.2);filter:blur(8px)}
+.heritage-cheek.left{left:10%}.heritage-cheek.right{right:10%}
+.heritage-mouth{position:absolute;left:39%;top:73%;width:22%;height:7%;border-bottom:5px solid #914b50;border-radius:0 0 50% 50%;filter:drop-shadow(0 1px 2px rgba(80,35,30,.25));animation:heritageTalk 1.1s ease-in-out infinite alternate}
+.heritage-mouth span{position:absolute;left:20%;right:20%;bottom:-2px;height:2px;background:#f6c4bd;border-radius:50%}
+.heritage-chin-glow{position:absolute;left:30%;right:30%;bottom:4%;height:10%;border-radius:50%;background:rgba(255,255,255,.28);filter:blur(12px)}
+@keyframes heritageBlink{0%,43%,47%,100%{transform:scaleY(1)}45%{transform:scaleY(.08)}}
+@keyframes heritageTalk{from{transform:scaleY(.72)}to{transform:scaleY(1.18)}}
+@media(prefers-reduced-motion:reduce){.heritage-eye,.heritage-mouth{animation:none}}
+</style>
+
+</body></html>`;
 
     const blob = new Blob([robotHTML], {type:"text/html;charset=utf-8"});
     const a = document.createElement("a");
@@ -2708,6 +2947,7 @@ $("mic").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecogn
     }
 
     await loadExternalEndpointConfig();
+    await loadPublicBuddyKnowledgeFile();
     intelligenceMode = "";
     secureSessionToken = "";
     secureSessionRole = "";
@@ -2766,6 +3006,7 @@ $("mic").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecogn
       retainOnlySharedRAGForClientMode();
       setAIModeState(false);
       updateAuthControls(false);
+      displayQA("Public Buddy", PUBLIC_BUDDY_INTRO);
     }
 
 
@@ -2961,7 +3202,7 @@ $("mic").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecogn
     if (idlePromptSent || isSpeaking) return;
     if (Date.now() - lastInteractionTime > 90000) {
       idlePromptSent = true;
-      const u = userProfile.preferredName || "buddy";
+      const u = userProfile.loggedIn ? (userProfile.preferredName || "buddy") : (publicBuddyProfile.preferredName || "friend");
       const idleMsg = `Hi ${u}, I am here waiting for you! Whenever you're ready, talk or type to me.`;
       wiggleBot();
       displayQA("Waiting on Screen", idleMsg);
@@ -3202,6 +3443,8 @@ $("mic").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecogn
   }
 
   function startHandsFreeRecognition() {
+    // Starting the microphone is an explicit user action, including in Public Buddy mode.
+    suppressSpeechUntilNextUserInput = false;
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
       alert("Speech Recognition requires Chrome, Edge, or Android browser.");
@@ -3213,6 +3456,7 @@ $("mic").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecogn
     speechRec.lang = "en-IN";
 
     speechRec.onresult = (event) => {
+      if (suppressSpeechUntilNextUserInput && !handsFreeActive) return;
       const last = event.results.length - 1;
       const text = event.results[last][0].transcript.trim();
       if (!text) return;
@@ -3314,6 +3558,7 @@ $("mic").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecogn
   }
 
   async function handleBotInteraction(rawText) {
+    suppressSpeechUntilNextUserInput = false;
     lastInteractionTime = Date.now();
     idlePromptSent = false;
 
@@ -3321,6 +3566,13 @@ $("mic").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecogn
     lastUserQuestionForSpeech = rawClean;
     const q = rawClean.toLowerCase().replace(/[\?\.\,\!\:\;"]/g, " ").replace(/\s+/g, " ").trim();
     const u = userProfile.preferredName || "buddy";
+
+    // Anonymous visitors get the limited, temporary public Buddy. Never pass
+    // their messages into Founder/Client memory, Drive sync or authenticated AI.
+    if (!userProfile.loggedIn && !aiModeEnabled) {
+      await handlePublicBuddyInteraction(rawClean, q);
+      return;
+    }
 
     if (pendingFollowUpType === "buddy_question" && pendingFollowUpPayload) {
       const key = pendingFollowUpPayload;
@@ -4142,12 +4394,37 @@ RULES:
     closeModalById("aiKeysModal");
   }
 
+  function makeSpeechFriendlyText(value) {
+    let text = String(value || "");
+    text = text.replace(/```[\s\S]*?```/g, " ");
+    text = text.replace(/`[^`]*`/g, " ");
+    text = text.replace(/!?\[[^\]]*\]\([^)]*\)/g, " ");
+    text = text.replace(/https?:\/\/\S+|www\.\S+/gi, " ");
+    text = text.replace(/\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\b/gi, " ");
+    text = text.replace(/\b(?:[a-z0-9-]+\.)+(?:com|in|org|net|edu|gov|io|ai)\b(?:\/\S*)?/gi, " ");
+    text = text.replace(/\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)/g, " ");
+    text = text.replace(/\$\$[\s\S]*?\$\$|\$[^$\n]+\$/g, " ");
+    text = text.replace(/\b[A-Za-z][A-Za-z0-9_]*\s*=\s*[-+A-Za-z0-9_()./*^]+/g, " ");
+    text = text.replace(/\b(?:sin|cos|tan|log|ln|sqrt)\s*\([^)]*\)/gi, " ");
+    text = text.split(/\n/).filter(line => {
+      const t = line.trim();
+      if (!t) return false;
+      if (/^[\s\d.+\-*/=^()%√∫∑π<>≤≥×÷,]+$/.test(t)) return false;
+      if ((t.match(/[=<>^√∫∑π×÷]/g) || []).length >= 2 && /\d/.test(t)) return false;
+      return true;
+    }).join(". ");
+    text = text.replace(/<[^>]*>/g, "").replace(/[*_#~😊😉]/g, " ");
+    text = text.replace(/[\t\r]+/g, " ").replace(/\s{2,}/g, " ").trim();
+    return text;
+  }
+
   function botSpeak(txt) {
-    if (!("speechSynthesis" in window)) return;
+    if (!("speechSynthesis" in window) || suppressSpeechUntilNextUserInput) return;
     window.speechSynthesis.cancel();
     window.__garrfFaceSpeaking = false;
     window.__garrfSyncOriginalMitrSpeaking?.(false);
-    const clean = txt.replace(/<[^>]*>/g, "").replace(/[*_#~😊😉]/g, "");
+    const clean = makeSpeechFriendlyText(txt);
+    if (!clean) return;
     const u = new SpeechSynthesisUtterance(clean);
     const resolved = resolveSelectedSpeechVoiceAndTone();
     u.rate = Math.max(0.88, Math.min(1.12, (userProfile.voiceRate || 1.0) + resolved.rateOffset));
@@ -4204,8 +4481,10 @@ RULES:
     lastBuddyClickTime = now;
     wiggleBot();
     triggerSmile();
-    const msg = getPersonaSwitchGreeting();
-    displayQA(`Clicked ${userProfile.personaName || "Buddy"}`, msg);
+    const msg = userProfile.loggedIn
+      ? getPersonaSwitchGreeting()
+      : `Hello${publicBuddyProfile.preferredName ? " " + publicBuddyProfile.preferredName : " friend"}! I am here. Would you like to chat?`;
+    displayQA(`Clicked ${userProfile.loggedIn ? (userProfile.personaName || "Buddy") : "Public Buddy"}`, msg);
     botSpeak(msg);
   }
 
@@ -4901,13 +5180,15 @@ function renderMouthAndLips(cx, cy, p, mood, isFemale) {
  function activePersona(){return (document.getElementById('mitrPersonaSelect')||{}).value||'mitaly'}
  function updateDigitalPersona(){activeKey=activePersona();const hanuman=document.getElementById('mitrOriginalHanuman');if(hanuman){hanuman.hidden=activeKey!=='hanuman';}if(canvas)canvas.style.display=activeKey==='hanuman'?'none':'block';}
  function setFaceSet(mode){
-  mode=['mitr','reference','digital'].includes(mode)?mode:'mitr';
+  mode=['mitr','reference','digital','heritage'].includes(mode)?mode:'mitr';
   const head=document.getElementById('botHead'),classic=document.getElementById('mitrFaceCanvas'),gif=document.getElementById('referenceFaceGif'),digital=document.getElementById('digitalFaceLayer'),sel=document.getElementById('faceSetSelect');
+  const heritage=document.getElementById('heritageFaceLayer');
   if(sel)sel.value=mode;
-  if(head){head.classList.toggle('reference-mode',mode==='reference');head.classList.toggle('digital-mode',mode==='digital');}
+  if(head){head.classList.toggle('reference-mode',mode==='reference');head.classList.toggle('digital-mode',mode==='digital');head.classList.toggle('heritage-mode',mode==='heritage');}
   if(classic)classic.style.visibility=mode==='mitr'?'visible':'hidden';
   if(gif){if(mode==='reference'){gif.src='./'+(gifFiles[activePersona()]||gifFiles.mitaly);gif.hidden=false;}else{gif.hidden=true;gif.removeAttribute('src');}}
   if(digital){digital.hidden=mode!=='digital';if(mode==='digital')updateDigitalPersona();}
+  if(heritage){heritage.hidden=mode!=='heritage';}
   if(mode==='digital' && activePersona()!=='hanuman'){if(rafId===null)rafId=requestAnimationFrame(renderOriginalMitr);}
   else if(rafId!==null){cancelAnimationFrame(rafId);rafId=null;if(ctx&&canvas)ctx.clearRect(0,0,canvas.width,canvas.height);}
   try{localStorage.setItem('garrf_face_set_v20',mode)}catch(e){}
@@ -4929,5 +5210,29 @@ function renderMouthAndLips(cx, cy, p, mood, isFemale) {
 #mitrOriginalHanuman{display:block;width:100%;height:100%;object-fit:contain;background:transparent}
 #mitrOriginalHanuman[hidden]{display:none!important}
 </style>
+
+<style id="garrf-set4-sitaram-inspired">
+#botHead.heritage-mode{background:radial-gradient(ellipse at 50% 32%,#fff8e8 0%,#ead8b8 42%,#b58c5c 100%)!important;border:5px solid #d6b36f!important;box-shadow:inset 0 8px 24px rgba(255,255,255,.85),0 0 34px rgba(239,190,92,.42)!important;overflow:hidden!important}
+.heritage-face-layer{position:absolute;inset:0;z-index:16;display:block;overflow:hidden;border-radius:inherit;pointer-events:none;background:radial-gradient(ellipse at 50% 42%,rgba(255,255,255,.28),transparent 62%)}
+.heritage-face-layer[hidden]{display:none!important}
+.heritage-crown{position:absolute;left:17%;right:17%;top:5%;height:15%;border-radius:50% 50% 12% 12%;border-top:7px solid #d4a94f;border-bottom:3px solid rgba(151,101,34,.55);background:linear-gradient(180deg,rgba(255,248,218,.75),rgba(190,142,65,.25));box-shadow:0 3px 12px rgba(122,78,25,.22)}
+.heritage-jewel{position:absolute;left:50%;top:2px;transform:translateX(-50%);width:19px;height:24px;border-radius:50% 50% 55% 55%;background:linear-gradient(145deg,#fff4b4,#c88b32 70%);box-shadow:0 0 13px rgba(255,221,128,.9)}
+.heritage-brow{position:absolute;top:35%;width:25%;height:5%;border-top:6px solid #644832;border-radius:50%}
+.heritage-brow.left{left:18%;transform:rotate(7deg)}.heritage-brow.right{right:18%;transform:rotate(-7deg)}
+.heritage-eye{position:absolute;top:40%;width:27%;height:13%;border-radius:50% 50% 48% 48%;background:linear-gradient(#fff,#dcecff);border:3px solid #76563c;box-shadow:inset 0 -5px 8px rgba(43,76,105,.18),0 0 12px rgba(255,255,255,.8);overflow:hidden;animation:heritageBlink 6s infinite}
+.heritage-eye.left{left:15%}.heritage-eye.right{right:15%}
+.heritage-pupil{position:absolute;left:42%;top:23%;width:35%;height:60%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#9bdcff 0 10%,#245b7c 25%,#132b43 72%);box-shadow:0 0 5px #fff}
+.heritage-eye i{position:absolute;left:12%;right:12%;top:8%;height:15%;border-radius:50%;background:rgba(255,255,255,.85)}
+.heritage-nose{position:absolute;left:46%;top:47%;width:9%;height:20%;border-right:4px solid rgba(132,91,57,.55);border-bottom:4px solid rgba(132,91,57,.42);border-radius:0 0 55% 0;transform:rotate(8deg)}
+.heritage-cheek{position:absolute;top:60%;width:19%;height:8%;border-radius:50%;background:rgba(231,112,100,.2);filter:blur(8px)}
+.heritage-cheek.left{left:10%}.heritage-cheek.right{right:10%}
+.heritage-mouth{position:absolute;left:39%;top:73%;width:22%;height:7%;border-bottom:5px solid #914b50;border-radius:0 0 50% 50%;filter:drop-shadow(0 1px 2px rgba(80,35,30,.25));animation:heritageTalk 1.1s ease-in-out infinite alternate}
+.heritage-mouth span{position:absolute;left:20%;right:20%;bottom:-2px;height:2px;background:#f6c4bd;border-radius:50%}
+.heritage-chin-glow{position:absolute;left:30%;right:30%;bottom:4%;height:10%;border-radius:50%;background:rgba(255,255,255,.28);filter:blur(12px)}
+@keyframes heritageBlink{0%,43%,47%,100%{transform:scaleY(1)}45%{transform:scaleY(.08)}}
+@keyframes heritageTalk{from{transform:scaleY(.72)}to{transform:scaleY(1.18)}}
+@media(prefers-reduced-motion:reduce){.heritage-eye,.heritage-mouth{animation:none}}
+</style>
+
 </body>
 </html>
