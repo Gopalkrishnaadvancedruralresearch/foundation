@@ -1226,6 +1226,29 @@
   body.public-buddy-mode #driveSyncBtn,
   body.public-buddy-mode #aiModeBtn { display:none !important; }
 </style>
+
+<style id="charandas-sitaram-radiant-set4">
+  #botHead.heritage-mode{background:radial-gradient(ellipse at 50% 48%,rgba(249,115,22,.18),rgba(8,8,18,.96) 68%,#02040a 100%)!important;border:1px solid rgba(251,146,60,.55)!important;border-radius:0!important;box-shadow:0 0 34px rgba(249,115,22,.22),inset 0 0 26px rgba(14,165,233,.10)!important;overflow:visible!important}
+  .heritage-face-layer{position:absolute;inset:-5% -7% -2%;z-index:16;display:flex;align-items:center;justify-content:center;overflow:visible;pointer-events:none}
+  .heritage-face-layer[hidden]{display:none!important}
+  .sitaram-face-container{width:100%;height:100%;display:flex;align-items:center;justify-content:center;overflow:visible}
+  .sitaram-face-container svg{display:block;width:100%;height:100%;overflow:visible}
+  .sr-sun-aura{transform-box:fill-box;transform-origin:center;animation:srSunAuraGlow 4.5s ease-in-out infinite}
+  @keyframes srSunAuraGlow{0%,100%{opacity:.9;filter:drop-shadow(0 0 18px rgba(249,115,22,.65))}50%{opacity:1;filter:drop-shadow(0 0 32px rgba(251,146,60,.95))}}
+  .sr-breathing{transform-box:fill-box;transform-origin:center;animation:srGentleBreathing 4.2s ease-in-out infinite}
+  @keyframes srGentleBreathing{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+  .sr-head-pivot{transform-box:fill-box;transform-origin:center;animation:srHeadIdle 6.5s ease-in-out infinite}
+  @keyframes srHeadIdle{0%,100%{transform:rotate(0)}30%{transform:rotate(-1.3deg)}70%{transform:rotate(1.3deg)}}
+  .sr-eyes{transform-box:fill-box;transform-origin:center;animation:srEyeShimmer 2.8s ease-in-out infinite}
+  @keyframes srEyeShimmer{0%,100%{filter:brightness(1) drop-shadow(0 0 5px #00dfff)}50%{filter:brightness(1.3) drop-shadow(0 0 12px #7df7ff)}}
+  .sr-eye-left,.sr-eye-right{transform-box:fill-box;transform-origin:center;animation:srEyeBlink 7.2s infinite}
+  @keyframes srEyeBlink{0%,43%,47%,100%{transform:scaleY(1)}45%{transform:scaleY(.08)}}
+  #sitaRamMouthGroup.sr-speaking{transform-box:fill-box;transform-origin:center;animation:srMouthPulse .17s ease-in-out infinite alternate}
+  @keyframes srMouthPulse{0%{transform:scale(.72,.55);opacity:.86}100%{transform:scale(1.3,1.4);opacity:1}}
+  @media(max-width:560px){.heritage-face-layer{inset:-2% -9% 0}.sitaram-face-container svg{width:108%;height:100%}}
+  @media(prefers-reduced-motion:reduce){.sr-sun-aura,.sr-breathing,.sr-head-pivot,.sr-eyes,.sr-eye-left,.sr-eye-right{animation:none!important}}
+</style>
+
 </head>
 <body>
 
@@ -1316,7 +1339,7 @@
     <option value="mitr">Set 1 · MITR Natural</option>
     <option value="reference">Set 2 · Animated Reference Faces</option>
     <option value="digital">Set 3 · Original MITR Digital Faces</option>
-     <option value="heritage">Set 4 · SitaRam-inspired Heritage</option>
+     <option value="heritage">Set 4 · Radiant Character Faces</option>
   </select>
   <label class="face-control-label" for="mitrPersonaSelect">COMPANION</label>
   <label class="face-control-label" for="mitrFaceStyleSelect">FACE DESIGN</label>
@@ -1343,15 +1366,8 @@
       <div class="bot-head mitr-inspired-head" id="botHead"><canvas id="mitrFaceCanvas" width="600" height="600" aria-label="Animated GARRF Indian companion face"></canvas>
         <img id="referenceFaceGif" class="reference-face-gif" alt="Selected reference companion face" hidden>
         <div id="digitalFaceLayer" class="digital-face-layer" hidden aria-label="Original MITR digital face renderer"><canvas id="mitrOriginalCanvas" width="260" height="250" aria-label="Original MITR animated Indian face"></canvas><img id="mitrOriginalHanuman" alt="Hanuman traditional animated face" src="./charandas-hanuman.gif" hidden></div>
-        <div id="heritageFaceLayer" class="heritage-face-layer" hidden aria-label="Set 4 SitaRam-inspired expressive heritage face">
-          <div class="heritage-crown"><span class="heritage-jewel"></span></div>
-          <div class="heritage-brow left"></div><div class="heritage-brow right"></div>
-          <div class="heritage-eye left"><span class="heritage-pupil"></span><i></i></div>
-          <div class="heritage-eye right"><span class="heritage-pupil"></span><i></i></div>
-          <div class="heritage-nose"></div>
-          <div class="heritage-cheek left"></div><div class="heritage-cheek right"></div>
-          <div class="heritage-mouth"><span></span></div>
-          <div class="heritage-chin-glow"></div>
+        <div id="heritageFaceLayer" class="heritage-face-layer" hidden aria-label="Set 4 individual animated character faces">
+          <div id="set4FaceMount" class="set4-face-mount" aria-live="polite"></div>
         </div></div>
 
       <div class="bot-neck"></div>
@@ -4799,6 +4815,16 @@ RULES:
   ctx.restore();
   requestAnimationFrame(draw);
  }
+
+ // Set 4 mouth follows the app's existing speech state; other face sets are untouched.
+ window.setInterval(function(){
+   const layer=document.getElementById('heritageFaceLayer');
+   const mouth=document.getElementById('sitaRamMouthGroup');
+   if(!layer||!mouth||layer.hidden)return;
+   const robot=document.getElementById('robot');
+   const speaking=!!(window.__garrfFaceSpeaking||(window.speechSynthesis&&window.speechSynthesis.speaking)||(robot&&robot.classList.contains('talking')));
+   mouth.classList.toggle('sr-speaking',speaking);
+ },120);
  window.setMitrPersona=function(name){
    const aliases={hema:'rupali'}; name=aliases[name]||name;
    if(palettes[name])persona=name;
@@ -5197,7 +5223,7 @@ function renderMouthAndLips(cx, cy, p, mood, isFemale) {
  const priorPersona=window.setMitrPersona;
  window.setMitrPersona=function(name){if(typeof priorPersona==='function')priorPersona(name);activeKey=name in palettes?name:'mitaly';const mode=(document.getElementById('faceSetSelect')||{}).value||'mitr';if(mode==='reference'||mode==='digital')setFaceSet(mode);};
  document.addEventListener('DOMContentLoaded',function(){
-  let mode='mitr';try{mode=localStorage.getItem('garrf_face_set_v20')||'mitr'}catch(e){}
+  let mode='heritage';try{mode=localStorage.getItem('garrf_face_set_v20')||'heritage'}catch(e){}
   updateDigitalPersona();setFaceSet(mode);
  });
 })();
@@ -5233,6 +5259,145 @@ function renderMouthAndLips(cx, cy, p, mood, isFemale) {
 @keyframes heritageTalk{from{transform:scaleY(.72)}to{transform:scaleY(1.18)}}
 @media(prefers-reduced-motion:reduce){.heritage-eye,.heritage-mouth{animation:none}}
 </style>
+
+
+<style id="garrf-set4-distinct-character-faces">
+  #botHead.heritage-mode{background:radial-gradient(ellipse at 50% 42%,#203b62 0%,#0a1730 62%,#030814 100%)!important;border:2px solid rgba(194,231,255,.9)!important;border-radius:46% 46% 43% 43%!important;box-shadow:inset 0 0 24px rgba(255,255,255,.16),0 0 24px rgba(76,190,255,.42),0 0 48px rgba(168,111,255,.18)!important;overflow:visible!important}
+  .heritage-face-layer{position:absolute;inset:-7% -5% -5%!important;z-index:16;display:flex!important;align-items:center;justify-content:center;overflow:visible!important;border-radius:inherit;pointer-events:none;background:radial-gradient(ellipse at 50% 46%,rgba(114,207,255,.17),rgba(7,15,35,.05) 65%,transparent 100%)!important}
+  .heritage-face-layer[hidden]{display:none!important}
+  .set4-face-mount{width:100%;height:100%;display:flex;align-items:center;justify-content:center;overflow:visible}
+  .set4-face-mount svg{display:block;width:100%;height:100%;overflow:visible}
+  .s4-halo{transform-origin:240px 180px;animation:s4Halo 7s ease-in-out infinite}
+  .s4-head-breathe{transform-origin:240px 190px;animation:s4Breathe 4.5s ease-in-out infinite}
+  .s4-eye{transform-box:fill-box;transform-origin:center;animation:s4Blink 6.4s infinite}
+  .s4-eye.right{animation-delay:.08s}
+  .s4-mouth{transform-box:fill-box;transform-origin:center;transition:transform .12s ease}
+  .set4-face-mount.speaking .s4-mouth{animation:s4Talk .18s ease-in-out infinite alternate}
+  .s4-sparkle{animation:s4Twinkle 2.2s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:center}
+  .s4-sparkle.delay{animation-delay:1.1s}
+  @keyframes s4Halo{0%,100%{opacity:.68;transform:scale(.98)}50%{opacity:1;transform:scale(1.035)}}
+  @keyframes s4Breathe{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+  @keyframes s4Blink{0%,44%,48%,100%{transform:scaleY(1)}46%{transform:scaleY(.07)}}
+  @keyframes s4Talk{from{transform:scaleY(.72) scaleX(.92)}to{transform:scaleY(1.55) scaleX(1.04)}}
+  @keyframes s4Twinkle{from{opacity:.35;transform:scale(.72)}to{opacity:1;transform:scale(1.18)}}
+  @media(prefers-reduced-motion:reduce){.s4-halo,.s4-head-breathe,.s4-eye,.s4-sparkle,.set4-face-mount.speaking .s4-mouth{animation:none!important}}
+</style>
+<script id="garrf-set4-character-renderer-v28">
+(function(){
+ 'use strict';
+ const mount=document.getElementById('set4FaceMount');
+ if(!mount)return;
+ const people={
+  rupali:{female:true,main:'#f6c95f',deep:'#b56b25',hair:'#542b35',hair2:'#8b4b50',iris:'#27b7d5',accent:'#ffdf83',style:'wave',ornament:'star',bindi:'#ff596f',face:'#e9fbff',eye:1.08},
+  mitaly:{female:true,main:'#ff8bc2',deep:'#a93f83',hair:'#39233e',hair2:'#8c557e',iris:'#7d62e8',accent:'#ffc5e3',style:'long',ornament:'flower',bindi:'#ff5d9d',face:'#f1f2ff',eye:1.15},
+  noori:{female:true,main:'#67e5e2',deep:'#187d9a',hair:'#142f49',hair2:'#286b83',iris:'#1aa8c9',accent:'#b8ffff',style:'side',ornament:'moon',bindi:'#54f0e7',face:'#eaffff',eye:1.1},
+  merry:{female:true,main:'#bba1ff',deep:'#6950b2',hair:'#35284f',hair2:'#7860a8',iris:'#9a6df0',accent:'#e1d4ff',style:'curl',ornament:'gem',bindi:'#d8a4ff',face:'#f4efff',eye:1.12},
+  archana:{female:true,main:'#f2a477',deep:'#9d563e',hair:'#3c2928',hair2:'#91604c',iris:'#a86b42',accent:'#ffd1ad',style:'braid',ornament:'lotus',bindi:'#ed765f',face:'#fff1e9',eye:1.06},
+  hanuman:{female:false,main:'#ffb44e',deep:'#9b4e20',hair:'#6e351c',hair2:'#b96b2d',iris:'#f4d45f',accent:'#ffe0a0',style:'monkey',ornament:'tilak',bindi:'#e43e35',face:'#ffd08a',eye:1.05},
+  bhimsen:{female:false,main:'#76b9ff',deep:'#275a9c',hair:'#172b48',hair2:'#3d5d83',iris:'#39b6ef',accent:'#c2e3ff',style:'strong',ornament:'crest',bindi:'#ff6b61',face:'#e5f4ff',eye:1.0},
+  anand:{female:false,main:'#76e5b4',deep:'#267b63',hair:'#183b38',hair2:'#397f70',iris:'#26c99c',accent:'#c1ffe6',style:'soft',ornament:'lightning',bindi:'#70e5b4',face:'#e9fff6',eye:1.08}
+ };
+ const safe=(v)=>String(v||'rupali').toLowerCase();
+ function svgFor(key){
+  const p=people[key]||people.rupali;
+  const isHan=p.style==='monkey';
+  let hairBack='',hairTop='',fringe='',extra='';
+  if(p.style==='wave'){
+   hairBack='<path d="M83 177Q48 92 119 54Q166 15 240 34Q322 9 365 65Q423 105 390 207L379 303Q355 340 333 292L340 161Q305 105 240 111Q172 102 138 157L144 293Q115 335 96 290Z" fill="url(#s4Hair)" stroke="'+p.accent+'" stroke-opacity=".62" stroke-width="4"/>';
+   hairTop='<path d="M91 160Q74 70 153 42Q236 4 316 43Q390 78 382 163Q347 118 307 106Q253 85 211 105Q143 92 91 160Z" fill="url(#s4Hair)" stroke="'+p.accent+'" stroke-width="3"/>';
+   fringe='<path d="M112 126Q145 54 207 82Q230 90 241 112Q260 70 303 78Q344 85 365 132Q321 111 292 122Q265 130 242 151Q221 117 192 119Q151 116 112 145Z" fill="url(#s4Hair2)"/>';
+  }else if(p.style==='long'){
+   hairBack='<path d="M77 179Q51 82 128 45Q184 7 248 31Q344 14 393 100Q421 158 394 282Q382 340 348 316L347 175Q321 108 241 111Q161 106 132 175L132 312Q97 339 83 285Z" fill="url(#s4Hair)" stroke="'+p.accent+'" stroke-opacity=".6" stroke-width="4"/>';
+   hairTop='<path d="M88 159Q78 61 164 35Q254 1 331 52Q388 92 381 164Q341 114 299 106Q248 91 213 111Q148 93 88 159Z" fill="url(#s4Hair)" stroke="'+p.accent+'" stroke-width="3"/>';
+   fringe='<path d="M111 130Q147 54 212 79Q239 88 245 113Q275 67 319 89Q350 103 365 141Q319 112 286 126Q258 139 240 155Q220 121 185 121Q146 116 111 147Z" fill="url(#s4Hair2)"/>';
+  }else if(p.style==='side'){
+   hairBack='<path d="M86 173Q52 91 123 48Q195 1 284 38Q380 51 391 145L387 299Q369 330 343 286L346 164Q319 105 243 111Q163 106 135 164L140 292Q108 328 91 283Z" fill="url(#s4Hair)" stroke="'+p.accent+'" stroke-opacity=".6" stroke-width="4"/>';
+   hairTop='<path d="M91 157Q74 67 153 37Q232 5 315 43Q374 69 388 139Q331 103 282 113Q228 128 192 103Q136 94 91 157Z" fill="url(#s4Hair)" stroke="'+p.accent+'" stroke-width="3"/>';
+   fringe='<path d="M108 126Q144 53 211 82Q241 94 255 121Q280 89 324 90Q353 92 373 132Q326 117 299 137Q260 162 239 157Q216 126 179 121Q140 116 108 147Z" fill="url(#s4Hair2)"/>';
+  }else if(p.style==='curl'){
+   hairBack='<path d="M81 181Q47 85 124 50Q184 9 247 32Q334 12 386 91Q421 155 391 285L365 318L342 166Q311 108 241 111Q164 105 134 165L133 310L98 300Z" fill="url(#s4Hair)" stroke="'+p.accent+'" stroke-opacity=".6" stroke-width="4"/>';
+   hairTop='<path d="M92 155Q67 103 105 75Q103 29 163 39Q187 3 226 34Q263 1 296 41Q349 31 365 82Q405 100 382 159Q339 119 309 111Q267 95 241 117Q200 91 164 111Q125 110 92 155Z" fill="url(#s4Hair)" stroke="'+p.accent+'" stroke-width="3"/>';
+   fringe='<path d="M109 135Q122 74 176 84Q202 60 239 110Q265 70 306 86Q342 93 365 139Q317 115 290 132Q260 147 240 157Q214 123 185 124Q143 118 109 148Z" fill="url(#s4Hair2)"/>';
+  }else if(p.style==='braid'){
+   hairBack='<path d="M83 177Q52 91 126 48Q188 11 249 34Q337 14 386 91Q416 150 388 260L365 294L346 164Q314 107 241 111Q165 104 135 165L137 275L105 300Z" fill="url(#s4Hair)" stroke="'+p.accent+'" stroke-opacity=".6" stroke-width="4"/><path d="M365 160Q408 190 392 255Q385 296 365 309Q344 284 355 246Z" fill="url(#s4Hair2)" stroke="'+p.accent+'" stroke-width="3"/>';
+   hairTop='<path d="M91 157Q77 68 155 40Q232 7 315 43Q375 71 385 143Q338 108 298 111Q249 88 212 111Q142 93 91 157Z" fill="url(#s4Hair)" stroke="'+p.accent+'" stroke-width="3"/>';
+   fringe='<path d="M111 131Q145 58 209 81Q238 88 243 115Q268 78 310 87Q347 97 366 140Q324 115 292 131Q263 143 240 157Q215 124 183 122Q145 116 111 147Z" fill="url(#s4Hair2)"/>';
+  }else if(p.style==='strong'){
+   hairBack='<path d="M103 154Q94 70 158 44Q239 9 321 46Q377 76 376 157L354 183Q340 119 240 112Q144 113 126 183Z" fill="url(#s4Hair)" stroke="'+p.accent+'" stroke-width="4"/>';
+   hairTop='<path d="M103 150Q93 71 159 44Q237 9 321 47Q367 75 377 143Q329 110 294 116Q256 94 220 113Q152 100 103 150Z" fill="url(#s4Hair)" stroke="'+p.accent+'" stroke-width="3"/>';
+   fringe='<path d="M112 133Q137 69 196 79Q227 76 246 106Q278 71 324 91Q349 102 367 139Q325 117 293 132Q259 144 240 151Q214 124 180 120Q142 116 112 145Z" fill="url(#s4Hair2)"/>';
+  }else if(p.style==='soft'){
+   hairBack='<path d="M103 159Q91 79 157 47Q229 9 313 46Q373 78 378 158L355 183Q337 117 240 112Q146 111 126 183Z" fill="url(#s4Hair)" stroke="'+p.accent+'" stroke-width="4"/>';
+   hairTop='<path d="M102 151Q98 70 165 43Q238 10 316 48Q366 76 378 146Q335 111 298 112Q254 94 220 112Q150 98 102 151Z" fill="url(#s4Hair)" stroke="'+p.accent+'" stroke-width="3"/>';
+   fringe='<path d="M111 134Q151 66 208 84Q234 88 243 112Q271 78 315 91Q348 101 368 139Q321 117 289 131Q260 142 240 153Q212 124 180 121Q143 116 111 145Z" fill="url(#s4Hair2)"/>';
+  }else{
+   hairBack='<path d="M93 169Q63 78 135 47Q240 -1 345 55Q410 98 387 189L361 218Q352 137 240 120Q130 132 118 218Z" fill="url(#s4Hair)" stroke="'+p.accent+'" stroke-width="4"/>';
+   hairTop='<path d="M101 158Q92 68 165 39Q237 6 313 42Q370 68 382 143Q340 115 298 118Q255 98 220 116Q150 102 101 158Z" fill="url(#s4Hair)" stroke="'+p.accent+'" stroke-width="3"/>';
+   fringe='<path d="M113 130Q145 63 210 84Q238 93 245 117Q273 76 319 92Q351 105 369 143Q321 118 292 133Q261 147 240 157Q213 127 180 123Q145 117 113 146Z" fill="url(#s4Hair2)"/>';
+  }
+  if(p.ornament==='flower')extra='<g transform="translate(326 66)"><circle r="10" fill="'+p.accent+'"/><g fill="'+p.main+'" stroke="#fff" stroke-opacity=".8" stroke-width="2"><ellipse cy="-12" rx="6" ry="10"/><ellipse cy="12" rx="6" ry="10"/><ellipse cx="-12" rx="10" ry="6"/><ellipse cx="12" rx="10" ry="6"/><ellipse cx="-8" cy="-8" rx="6" ry="9" transform="rotate(-45 -8 -8)"/><ellipse cx="8" cy="8" rx="6" ry="9" transform="rotate(-45 8 8)"/></g><circle r="4" fill="#fff7be"/></g>';
+  else if(p.ornament==='moon')extra='<path d="M330 55Q353 69 337 91Q363 81 353 59Q345 46 330 55Z" fill="'+p.accent+'" stroke="#fff" stroke-width="2"/>';
+  else if(p.ornament==='gem')extra='<path d="M326 50L339 63L326 81L313 63Z" fill="'+p.accent+'" stroke="#fff" stroke-width="2"/><circle cx="326" cy="63" r="4" fill="#fff"/>';
+  else if(p.ornament==='lotus')extra='<g transform="translate(326 66)" fill="'+p.main+'" stroke="#fff" stroke-width="1.5"><path d="M0 15Q-24 1 0 -18Q24 1 0 15Z"/><path d="M0 15Q-26 17 -20 -7Q-6 -5 0 15Z"/><path d="M0 15Q26 17 20 -7Q6 -5 0 15Z"/></g>';
+  else if(p.ornament==='star')extra='<path d="M326 49L332 62L346 64L336 74L339 88L326 81L313 88L316 74L306 64L320 62Z" fill="'+p.accent+'" stroke="#fff" stroke-width="2"/>';
+  else if(p.ornament==='crest')extra='<path d="M205 55Q240 7 275 55L263 71L240 61L217 71Z" fill="'+p.accent+'" stroke="#fff" stroke-width="2"/><circle cx="240" cy="51" r="7" fill="#fff"/>';
+  else if(p.ornament==='lightning')extra='<path d="M250 42L229 70H244L235 91L264 59H248Z" fill="'+p.accent+'" stroke="#fff" stroke-width="2"/>';
+  else extra='<path d="M240 38L229 56H251Z" fill="'+p.accent+'"/><path d="M240 53V81" stroke="#fff1b8" stroke-width="5" stroke-linecap="round"/>';
+  const faceShape=isHan?'<path d="M120 171Q120 93 240 90Q360 93 360 171Q360 286 240 310Q120 286 120 171Z"':'<path d="M112 170Q112 91 240 91Q368 91 368 170Q368 287 240 309Q112 287 112 170Z"';
+  const eyeShape=isHan?'<ellipse cx="181" cy="179" rx="36" ry="30"/><ellipse cx="299" cy="179" rx="36" ry="30"/>':'<path d="M145 177Q177 139 211 177Q178 214 145 177Z"/><path d="M269 177Q303 139 335 177Q302 214 269 177Z"';
+  const muzzle=isHan?'<path d="M181 223Q240 193 299 223Q305 268 240 277Q175 268 181 223Z" fill="#fff0c9" stroke="#b96b2d" stroke-width="4"/><ellipse cx="218" cy="233" rx="7" ry="5" fill="#6d3b26"/><ellipse cx="262" cy="233" rx="7" ry="5" fill="#6d3b26"/>':'';
+  const lashes=p.female&&!isHan?'<path d="M148 167l-8 -9m18 1l-4 -11m136 11l4 -11m14 11l8 -9" stroke="'+p.deep+'" stroke-width="4" stroke-linecap="round"/>':'';
+  const moustache=p.style==='strong'?'<path d="M195 231Q216 216 240 232Q264 216 285 231Q271 255 240 246Q209 255 195 231Z" fill="#20334f" stroke="#7da8d6" stroke-width="2"/>':'';
+  const brows=p.style==='strong'?'M142 142Q177 119 213 145M267 145Q303 119 338 142':'M145 148Q178 130 211 148M269 148Q302 130 335 148';
+  const mouth=isHan?'M214 270Q240 286 266 270':'M213 263Q240 285 267 263';
+  const halo='<g class="s4-halo"><circle cx="240" cy="187" r="169" fill="none" stroke="'+p.main+'" stroke-opacity=".45" stroke-width="3" stroke-dasharray="4 12"/><circle cx="240" cy="187" r="157" fill="url(#s4Aura)" opacity=".8"/></g>';
+  const ears='<g fill="url(#s4Shell)" stroke="'+p.main+'" stroke-width="5"><ellipse cx="102" cy="190" rx="22" ry="42"/><ellipse cx="378" cy="190" rx="22" ry="42"/></g><g fill="none" stroke="'+p.deep+'" stroke-width="4"><path d="M94 190q8 -20 16 0q-8 20 -16 0M370 190q8 -20 16 0q-8 20 -16 0"/></g>';
+  return `<svg viewBox="0 0 480 360" role="img" aria-label="Animated ${key} character face" xmlns="http://www.w3.org/2000/svg">
+   <defs>
+    <radialGradient id="s4Aura"><stop stop-color="${p.main}" stop-opacity=".28"/><stop offset="1" stop-color="${p.deep}" stop-opacity="0"/></radialGradient>
+    <linearGradient id="s4Shell" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff"/><stop offset=".48" stop-color="${p.face}"/><stop offset="1" stop-color="#9fb8d0"/></linearGradient>
+    <linearGradient id="s4Hair" x1="0" y1="0" x2="1" y2="1"><stop stop-color="${p.hair2}"/><stop offset=".5" stop-color="${p.hair}"/><stop offset="1" stop-color="${p.deep}"/></linearGradient>
+    <linearGradient id="s4Hair2" x1="0" y1="0" x2="0" y2="1"><stop stop-color="${p.hair2}"/><stop offset="1" stop-color="${p.hair}"/></linearGradient>
+    <radialGradient id="s4Iris"><stop stop-color="#fff"/><stop offset=".18" stop-color="${p.accent}"/><stop offset=".52" stop-color="${p.iris}"/><stop offset="1" stop-color="${p.deep}"/></radialGradient>
+    <filter id="s4Glow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+   </defs>
+   ${halo}<g class="s4-head-breathe">${hairBack}${ears}
+    <path d="M105 180Q91 94 155 67Q240 21 325 67Q389 94 375 180L361 271Q343 324 240 334Q137 324 119 271Z" fill="url(#s4Shell)" stroke="${p.main}" stroke-width="6" filter="url(#s4Glow)"/>
+    <path d="M128 183Q134 106 240 102Q346 106 352 183" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="7" stroke-linecap="round"/>
+    ${hairTop}${fringe}
+    <path d="${brows}" fill="none" stroke="${p.deep}" stroke-width="8" stroke-linecap="round"/>
+    <g class="s4-eye left" transform="translate(0 0) scale(${p.eye} 1)"><ellipse cx="181" cy="181" rx="38" ry="34" fill="#fff" stroke="${p.deep}" stroke-width="4"/><ellipse cx="184" cy="181" rx="21" ry="26" fill="url(#s4Iris)"/><ellipse cx="186" cy="182" rx="10" ry="17" fill="#13253e"/><ellipse cx="176" cy="169" rx="9" ry="7" fill="#fff"/><circle cx="193" cy="193" r="4" fill="#fff"/></g>
+    <g class="s4-eye right" transform="translate(0 0) scale(${p.eye} 1)"><ellipse cx="299" cy="181" rx="38" ry="34" fill="#fff" stroke="${p.deep}" stroke-width="4"/><ellipse cx="296" cy="181" rx="21" ry="26" fill="url(#s4Iris)"/><ellipse cx="294" cy="182" rx="10" ry="17" fill="#13253e"/><ellipse cx="288" cy="169" rx="9" ry="7" fill="#fff"/><circle cx="307" cy="193" r="4" fill="#fff"/></g>
+    ${lashes}
+    <g opacity=".8" filter="url(#s4Glow)"><ellipse cx="148" cy="228" rx="24" ry="12" fill="${p.main}" opacity=".48"/><ellipse cx="332" cy="228" rx="24" ry="12" fill="${p.main}" opacity=".48"/></g>
+    ${muzzle}
+    <path d="M240 194Q228 220 240 226Q249 229 256 221" fill="none" stroke="${p.deep}" stroke-width="5" stroke-linecap="round"/>
+    ${moustache}
+    ${!isHan?`<circle cx="240" cy="121" r="8" fill="${p.main}" stroke="#fff" stroke-width="3"/>`:''}
+    <path class="s4-mouth" d="${mouth}" fill="none" stroke="${p.deep}" stroke-width="7" stroke-linecap="round"/><path d="M224 270Q240 279 256 270" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity=".9"/>
+    ${extra}
+    <path d="M160 299Q240 331 320 299" fill="none" stroke="#fff" stroke-opacity=".72" stroke-width="4" stroke-linecap="round"/>
+    <circle class="s4-sparkle" cx="113" cy="113" r="5" fill="#fff"/><path class="s4-sparkle delay" d="M367 105l5 11 11 5-11 5-5 11-5-11-11-5 11-5Z" fill="${p.accent}"/>
+   </g></svg>`;
+ }
+ function selected(){const s=document.getElementById('mitrPersonaSelect');return safe(s&&s.value||'rupali')}
+ function render(){const k=selected();mount.innerHTML=svgFor(k);mount.dataset.persona=k;}
+ const prevPersona=window.setMitrPersona;
+ window.setMitrPersona=function(name){if(typeof prevPersona==='function')prevPersona(name);render();};
+ const prevSet=window.setFaceSet;
+ if(typeof prevSet==='function')window.setFaceSet=function(mode){prevSet(mode);render();};
+ document.getElementById('mitrPersonaSelect')?.addEventListener('change',render);
+ window.setInterval(function(){
+   const layer=document.getElementById('heritageFaceLayer');
+   if(!layer||layer.hidden)return;
+   const robot=document.getElementById('robot');
+   const speaking=!!(window.__garrfFaceSpeaking||(window.speechSynthesis&&window.speechSynthesis.speaking)||(robot&&robot.classList.contains('talking')));
+   mount.classList.toggle('speaking',speaking);
+ },100);
+ document.addEventListener('DOMContentLoaded',render);
+ render();
+})();
+</script>
 
 </body>
 </html>
