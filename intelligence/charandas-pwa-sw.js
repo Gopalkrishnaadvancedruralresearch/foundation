@@ -1,4 +1,4 @@
-const CACHE="charan-das-shell-v34";
+const CACHE="charan-das-shell-v33";
 const CORE=["./","./index.html","./charandas-public-buddy-rag.json","./charandas-public-buddy-rag.json?v=6","./charandas-antengage-empathy.json","./charandas-pwa-manifest.json","./CHARAN_DAS_ROBOT_HARDWARE_AND_INTEGRATION_GUIDE.html","./BEGINNER_ROBOT_QUICK_GUIDE.txt","./CHARAN_DAS_ROBOT_INSTALLATION_HELP.html","./CHARAN_DAS_ACCESS_AND_LOCAL_MEMORY_HELP.html","./charandas-humanoid-192.png","./charandas-humanoid-512.png","./charandas-rupali.gif","./charandas-mitaly.gif","./charandas-noori.gif","./charandas-merry.gif","./charandas-archana.gif","./charandas-hanuman.gif","./charandas-bhimsen.gif","./charandas-anand.gif"];
 self.addEventListener("install",e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting())));
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));

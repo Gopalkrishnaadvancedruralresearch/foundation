@@ -1536,6 +1536,9 @@
   <button class="dock-btn" id="micBtn" onclick="toggleHandsFreeBluetooth()">
     <span>🎧 Hands-Free Mic</span>
   </button>
+  <button class="dock-btn" id="stopSpeechBtn" type="button" onclick="stopBuddySpeechImmediately(); displayQA('Speech stopped','I have stopped speaking. You can continue when ready.');" style="background:#b91c1c;color:#fff;border:2px solid #fecaca;font-weight:800;">
+    <span>⏹ STOP SPEAKING</span>
+  </button>
   <button class="dock-btn" onclick="triggerSmile()">
     <span>😊 Smile</span>
   </button>
@@ -3196,6 +3199,8 @@
     suppressSpeechUntilNextUserInput = true;
     pendingSpeechInterrupt = "";
     handsFreeActive = false;
+    try { document.getElementById("micBtn")?.classList.remove("mic-active"); } catch(e) {}
+    try { if (wakeLockSentinel) { wakeLockSentinel.release(); wakeLockSentinel = null; } } catch(e) {}
     try { if (speechRec) speechRec.stop(); } catch (e) {}
     try { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); } catch (e) {}
     isSpeaking = false;
@@ -4013,26 +4018,12 @@ $("mic").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecogn
         clearInterval(talkAnimationInterval);
         const mouth = document.getElementById("botMouth"); if (mouth) mouth.style.transform = "scaleY(1)";
         pendingSpeechInterrupt = "";
-        displayQA(text, "Okay.");
-        try { speechRec.stop(); } catch(e) {}
+        suppressSpeechUntilNextUserInput = true;
+        displayQA(text, "Stopped. I am listening.");
         return;
       }
-      if (isSpeaking) {
-        const now = Date.now();
-        if (now - speechInterruptHandledAt < 1400) return;
-        speechInterruptHandledAt = now;
-        try { window.speechSynthesis.cancel(); } catch(e) {}
-        isSpeaking = false; window.__garrfFaceSpeaking = false;
-        window.__garrfFaceSpeaking = false;
-        clearInterval(talkAnimationInterval);
-        const mouth = document.getElementById("botMouth"); if (mouth) mouth.style.transform = "scaleY(1)";
-        const previous = lastUserQuestionForSpeech;
-        const ack = `Of course. I heard you. Let me respond to what you just said first. After that, would you like me to return to your earlier question${previous ? `, “${previous.slice(0,110)}”` : ""}?`;
-        displayQA("I’m listening", ack);
-        pendingSpeechInterrupt = text;
-        botSpeak(ack);
-        return;
-      }
+      // While speaking, ignore the loudspeaker echo. The exact Stop command above remains active.
+      if (isSpeaking) return;
       if (/^(start|start speaking|speak|continue|resume)[.!\s]*$/i.test(text)) { suppressSpeechUntilNextUserInput=false; if(!handsFreeActive){ handsFreeActive=true; document.getElementById("micBtn")?.classList.add("mic-active"); } displayQA(text,"I'm listening. Go ahead."); botSpeak("I'm listening. Go ahead."); return; }
       handleBotInteraction(text);
     };
@@ -4046,10 +4037,10 @@ $("mic").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecogn
       }
     };
     speechRec.onend = () => {
-      if (handsFreeActive && !isSpeaking) {
+      if (handsFreeActive) {
         const endedRec = speechRec;
         setTimeout(() => {
-          if (!handsFreeActive || isSpeaking || speechRec !== endedRec) return;
+          if (!handsFreeActive || speechRec !== endedRec) return;
           try { endedRec.start(); } catch (e) { /* Browser may still be transitioning; next onend/user tap retries. */ }
         }, 350);
       }
@@ -5111,10 +5102,9 @@ ${window.__charandasModeHint || ""}`;
       clearInterval(talkAnimationInterval);
     };
 
-    // Pause recognition while Charan speaks so the microphone does not transcribe its own loudspeaker output.
-    // Mark speaking before stopping recognition; its onend handler must not restart the mic over voice output.
+    // Keep recognition active during speech so a spoken "Stop" can interrupt immediately.
+    // onresult ignores all speaker echo while TTS is active, except the explicit stop command.
     isSpeaking = true;
-    if (handsFreeActive && speechRec) { try { speechRec.stop(); } catch (e) {} }
     // Browser voices are device-provided; short clauses and natural pauses sound less robotic.
     // A real interruption is handled by the active SpeechRecognition session above.
     window.speechSynthesis.speak(u);
