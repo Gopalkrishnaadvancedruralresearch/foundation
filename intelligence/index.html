@@ -1463,10 +1463,10 @@
   <!-- Unified Dialogue Box -->
   <div class="dialogue-card-container">
     <div class="dialogue-row query" id="queryRow">
-      <span class="q-tag">Q)</span> <span id="queryText">Hello!</span>
+      <span class="q-tag">Q)</span> <span id="queryText">Hi</span>
     </div>
     <div class="dialogue-row reply" id="replyRow">
-      <span class="re-tag">Re)</span> <span id="replyText">Namaste! I am Charan Das, the GARRF brain for robots. My bot colleagues can help with specialist questions too. Ask me anything, buddy!</span>
+      <span class="re-tag">Re)</span> <span id="replyText">Hi, you are not logged in.</span>
     </div>
     <div class="action-links-row" id="dialogueLinksRow"></div>
   </div>
@@ -2234,22 +2234,14 @@
       const hits=chunks.map(line=>({line,score:terms.filter(t=>line.toLowerCase().includes(t)).length})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score).slice(0,2);
       if(hits.length)personalContext=" I also remember from the notes you chose to save on this device: "+hits.map(x=>x.line).join("; ")+".";
     }
-    const previous = publicBuddySessionLog.length ? publicBuddySessionLog[publicBuddySessionLog.length-1].user : "";
-    const continuity = previous ? ` You were just telling me: “${String(previous).slice(0,140)}”. Would you like to continue with that, or start a new topic?` : " What has been on your mind today?";
-    return { answer: `I am listening${publicBuddyProfile.preferredName ? ", " + publicBuddyProfile.preferredName : ""}. I can chat politely, share public GARRF information and help with general questions. I do not know your story yet, so you can tell me a little about yourself, your interests, or what is happening in your life—only what you feel comfortable sharing. I will be honest when I do not know something.${personalContext}${continuity} For GARRF experiments, SitaRam may know the exact details; Prakruthi can guide enquiries; WhatsGARRF introduces our other companions.`, links: [
-      { label: "Ask SitaRam about experiments", url: "https://garrf.in/kalam-zero-lab/sitaram.html" },
-      { label: "Contact Prakruthi", url: "https://garrf.in/ai_assistants/prakruthi.html" },
-      { label: "Explore WhatsGARRF bots", url: "https://garrf.in/WhatsGARRF/" }
-    ] };
+    return { answer: personalContext ? `I may not know that yet.${personalContext}` : "I don't know that yet. Could you ask in another way?", links: [] };
   }
 
   let publicBuddyTrustInvitationShown = false;
   async function handlePublicBuddyInteraction(userText, normalizedQuestion) {
     const result = publicBuddyReply(userText, normalizedQuestion);
     let reply = result.answer;
-    if (publicBuddySessionLog.length === 0) {
-      reply += "\n\nGuest-mode note: I use general public information and selected conversation examples here, not a live paid AI service. I may make mistakes or hallucinate, so please verify important information. Please do not share passwords, bank details or confidential information before logging in.";
-    }
+    // Keep public replies conversational; do not append a long disclaimer to every new chat.
     const isSensitiveMoment = /\b(suicid|kill myself|end my life|want to die|self harm|hurt myself|not worth living|depressed|hopeless|lonely|sad|crying|grief|cheated|heartbreak)\b/i.test(normalizedQuestion);
     if (!publicBuddyTrustInvitationShown && publicBuddySessionLog.length >= 4 && !isSensitiveMoment) {
       reply += "\n\nYou can also teach me about yourself using ‘Teach Charan Das · My Local Knowledge’. I can use those notes in future chats on this device without a password. This is local knowledge retrieval, not AI model training.";
@@ -2264,7 +2256,7 @@
 
   async function loadPublicBuddyKnowledgeFile() {
     try {
-      const response = await fetch("./charandas-public-buddy-rag.json?v=5", { cache: "no-store" });
+      const response = await fetch("./charandas-public-buddy-rag.json?v=6", { cache: "no-store" });
       if (!response.ok) return;
       const data = await response.json();
       const entries = Array.isArray(data) ? data : (Array.isArray(data.entries) ? data.entries : []);
@@ -3694,7 +3686,7 @@ $("mic").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecogn
       const idleMsg = `Hi ${u}, I am here waiting for you! Whenever you're ready, talk or type to me.`;
       wiggleBot();
       displayQA("Waiting on Screen", idleMsg);
-      if (handsFreeActive) botSpeak(idleMsg);
+      // Hands-free stays quiet during silence; never interrupt the user with unsolicited speech.
     }
   }
 
@@ -3907,9 +3899,7 @@ $("mic").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecogn
         }
       } catch (e) {}
       startHandsFreeRecognition();
-      const msg = "Hands-Free Bluetooth Voice Mode is ON! Talk to me anytime—I will stay available until you say 'sign off' or switch me off.";
-      displayQA("Hands-Free Mode ON", msg);
-      botSpeak(msg);
+      displayQA("Hands-Free Mode", "Listening. Speak whenever you are ready.");
     } else {
       stopHandsFreeBluetooth("Hands-Free Bluetooth Mode switched off. Tap anytime to talk again!");
     }
@@ -3924,10 +3914,7 @@ $("mic").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecogn
     if (wakeLockSentinel) {
       try { wakeLockSentinel.release(); wakeLockSentinel = null; } catch (e) {}
     }
-    if (farewellMsg) {
-      displayQA("Signed Off / Mic Off", farewellMsg);
-      botSpeak(farewellMsg);
-    }
+    if (farewellMsg) displayQA("Hands-Free Mode", farewellMsg);
   }
 
   function startHandsFreeRecognition() {
@@ -3948,6 +3935,17 @@ $("mic").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecogn
       const last = event.results.length - 1;
       const text = event.results[last][0].transcript.trim();
       if (!text) return;
+      if (/^(stop|stop speaking|be quiet|silence|please stop|stop now|that's enough|that is enough)[.!\s]*$/i.test(text)) {
+        try { window.speechSynthesis?.cancel(); } catch(e) {}
+        isSpeaking = false; window.__garrfFaceSpeaking = false;
+        window.__garrfSyncOriginalMitrSpeaking?.(false);
+        clearInterval(talkAnimationInterval);
+        const mouth = document.getElementById("botMouth"); if (mouth) mouth.style.transform = "scaleY(1)";
+        pendingSpeechInterrupt = "";
+        displayQA(text, "Okay.");
+        try { speechRec.stop(); } catch(e) {}
+        return;
+      }
       if (isSpeaking) {
         const now = Date.now();
         if (now - speechInterruptHandledAt < 1400) return;
@@ -3967,9 +3965,21 @@ $("mic").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecogn
       handleBotInteraction(text);
     };
 
+    speechRec.onerror = (event) => {
+      const code = event && event.error ? event.error : "unknown";
+      if (code === "not-allowed" || code === "service-not-allowed" || code === "audio-capture") {
+        handsFreeActive = false;
+        const btn = document.getElementById("micBtn"); if (btn) btn.classList.remove("mic-active");
+        displayQA("Microphone", code === "audio-capture" ? "No microphone was detected. Check the device microphone and try again." : "Microphone permission is blocked. Allow microphone access in your browser, then tap Hands-Free again.");
+      }
+    };
     speechRec.onend = () => {
       if (handsFreeActive && !isSpeaking) {
-        try { speechRec.start(); } catch (e) {}
+        const endedRec = speechRec;
+        setTimeout(() => {
+          if (!handsFreeActive || isSpeaking || speechRec !== endedRec) return;
+          try { endedRec.start(); } catch (e) { /* Browser may still be transitioning; next onend/user tap retries. */ }
+        }, 350);
       }
     };
     try { speechRec.start(); } catch (e) {}
@@ -4046,11 +4056,32 @@ $("mic").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecogn
   }
 
   async function handleBotInteraction(rawText) {
+    const rawClean = String(rawText || "").trim();
+    const stopCommand = /^(stop|stop speaking|be quiet|silence|please stop|stop now|that's enough|that is enough)[.!\s]*$/i.test(rawClean);
+    if (stopCommand) {
+      // Stop means stop immediately: cancel queued speech and do not answer aloud.
+      try { window.speechSynthesis?.cancel(); } catch (e) {}
+      isSpeaking = false; window.__garrfFaceSpeaking = false;
+      window.__garrfSyncOriginalMitrSpeaking?.(false);
+      clearInterval(talkAnimationInterval);
+      const mouth = document.getElementById("botMouth"); if (mouth) mouth.style.transform = "scaleY(1)";
+      pendingSpeechInterrupt = "";
+      if (handsFreeActive && speechRec) { try { speechRec.stop(); } catch (e) {} }
+      displayQA(rawClean, "Okay.");
+      return;
+    }
     suppressSpeechUntilNextUserInput = false;
     lastInteractionTime = Date.now();
     idlePromptSent = false;
 
-    const rawClean = rawText.trim();
+    // Answer local time directly for signed-out visitors too; no AI or network needed.
+    const normalizedEarly = rawClean.toLowerCase().replace(/[?.,!:;]/g, " ").replace(/\s+/g, " ").trim();
+    if (/\b(what time(?: is it| now)?|what is (?:the )?time(?: now)?|current time|time now|tell me the time|what's the time)\b/i.test(normalizedEarly)) {
+      const now = new Date();
+      const timeAnswer = `It is ${now.toLocaleTimeString([], {hour:"numeric", minute:"2-digit"})} now.`;
+      displayQA(rawClean, timeAnswer); botSpeak(timeAnswer); return;
+    }
+
     lastUserQuestionForSpeech = rawClean;
     const q = rawClean.toLowerCase().replace(/[\?\.\,\!\:\;"]/g, " ").replace(/\s+/g, " ").trim();
     const u = userProfile.preferredName || "buddy";
@@ -4917,13 +4948,17 @@ ${window.__charandasModeHint || ""}`;
     return text;
   }
 
+  let lastSpokenText = "";
+  let lastSpokenAt = 0;
   function botSpeak(txt) {
     if (!("speechSynthesis" in window) || suppressSpeechUntilNextUserInput) return;
+    const clean = makeSpeechFriendlyText(txt);
+    if (!clean) return;
+    if (clean === lastSpokenText && Date.now() - lastSpokenAt < 12000) return;
+    lastSpokenText = clean; lastSpokenAt = Date.now();
     window.speechSynthesis.cancel();
     window.__garrfFaceSpeaking = false;
     window.__garrfSyncOriginalMitrSpeaking?.(false);
-    const clean = makeSpeechFriendlyText(txt);
-    if (!clean) return;
     const u = new SpeechSynthesisUtterance(clean);
     const resolved = resolveSelectedSpeechVoiceAndTone();
     u.rate = Math.max(0.88, Math.min(1.12, (userProfile.voiceRate || 1.0) + resolved.rateOffset));
