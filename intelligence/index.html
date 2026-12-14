@@ -2028,12 +2028,36 @@
 
   const PUBLIC_BUDDY_INTRO = "Hi, you are not logged in. You can start chatting whenever you are ready.";
   let companionSelectionConfirmed = false;
+  let visitorOnboardingStep = "idle";
+  let visitorProfile = { name: "", gender: "" };
+  function beginVisitorOnboarding() {
+    if (!handsFreeActive || !companionSelectionConfirmed) return;
+    loadLocalPersonalKnowledge();
+    visitorProfile.name = String(localPersonalKnowledge.preferredName || publicBuddyProfile.preferredName || "").trim();
+    visitorProfile.gender = String(localPersonalKnowledge.gender || "").trim();
+    if (!visitorProfile.name) {
+      visitorOnboardingStep = "name";
+      const prompt = "Namaste! What is your name, and how would you like me to address you?";
+      displayQA("Let's get acquainted", prompt);
+      botSpeak(prompt);
+    } else if (!visitorProfile.gender) {
+      visitorOnboardingStep = "gender";
+      const prompt = `Welcome back, ${visitorProfile.name}. May I know your gender? You can say female, male, or prefer not to say.`;
+      displayQA("One quick question", prompt);
+      botSpeak(prompt);
+    } else {
+      visitorOnboardingStep = "ready";
+      const prompt = `Welcome back, ${visitorProfile.name}. I am ready to listen. What would you like to talk about?`;
+      displayQA("Hands-Free Conversation", prompt);
+      botSpeak(prompt);
+    }
+  }
 
   const PUBLIC_BUDDY_LOCAL_KEY = "charandas_open_buddy_history_v1";
   const LOCAL_PERSONAL_KNOWLEDGE_KEY = "charandas_local_personal_knowledge_v1";
-  let localPersonalKnowledge = { preferredName: "", notes: "", updatedAt: "" };
+  let localPersonalKnowledge = { preferredName: "", gender: "", notes: "", updatedAt: "" };
   function loadLocalPersonalKnowledge(){
-    try{const v=JSON.parse(localStorage.getItem(LOCAL_PERSONAL_KNOWLEDGE_KEY)||"{}");if(v&&typeof v==="object")localPersonalKnowledge={preferredName:String(v.preferredName||"").slice(0,80),notes:String(v.notes||"").slice(0,12000),updatedAt:String(v.updatedAt||"")};}catch(e){localPersonalKnowledge={preferredName:"",notes:"",updatedAt:""};}
+    try{const v=JSON.parse(localStorage.getItem(LOCAL_PERSONAL_KNOWLEDGE_KEY)||"{}");if(v&&typeof v==="object")localPersonalKnowledge={preferredName:String(v.preferredName||"").slice(0,80),gender:String(v.gender||"").slice(0,24),notes:String(v.notes||"").slice(0,12000),updatedAt:String(v.updatedAt||"")};}catch(e){localPersonalKnowledge={preferredName:"",notes:"",updatedAt:""};}
     if(localPersonalKnowledge.preferredName)publicBuddyProfile.preferredName=localPersonalKnowledge.preferredName;
   }
   function openLocalLearningModal(){
@@ -3930,8 +3954,14 @@ $("mic").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecogn
           wakeLockSentinel = await navigator.wakeLock.request("screen");
         }
       } catch (e) {}
-      startHandsFreeRecognition();
-      displayQA("Hands-Free Mode", "Listening. Speak whenever you are ready.");
+      await startHandsFreeRecognition();
+      if (!handsFreeActive) return;
+      if (!companionSelectionConfirmed) {
+        visitorOnboardingStep = "choose-persona";
+        displayQA("Choose your companion", "Please select a companion in the COMPANION selector below. Once you choose, I will speak and ask your name and a little about you.");
+      } else {
+        beginVisitorOnboarding();
+      }
     } else {
       stopHandsFreeBluetooth("Hands-Free Bluetooth Mode switched off. Tap anytime to talk again!");
     }
@@ -4113,6 +4143,35 @@ $("mic").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecogn
       return;
     }
     suppressSpeechUntilNextUserInput = false;
+    if (handsFreeActive && companionSelectionConfirmed && visitorOnboardingStep === "name") {
+      const candidate = rawClean.replace(/^(my name is|i am|i'm|call me)\s+/i, "").replace(/[.!?]+$/, "").trim();
+      if (candidate && candidate.length <= 80 && !/^(male|female|man|woman|non.?binary|prefer not to say)$/i.test(candidate)) {
+        visitorProfile.name = candidate;
+        publicBuddyProfile.preferredName = candidate;
+        localPersonalKnowledge.preferredName = candidate;
+        visitorOnboardingStep = "gender";
+        try { localStorage.setItem(LOCAL_PERSONAL_KNOWLEDGE_KEY, JSON.stringify({...localPersonalKnowledge, updatedAt:new Date().toISOString()})); } catch(e) {}
+        savePublicBuddyHistory();
+        const prompt = `Nice to meet you, ${candidate}. May I know your gender? You can say female, male, or prefer not to say.`;
+        displayQA(rawClean, prompt);
+        botSpeak(prompt);
+        return;
+      }
+    }
+    if (handsFreeActive && companionSelectionConfirmed && visitorOnboardingStep === "gender") {
+      const g = /\b(female|woman|girl)\b/i.test(rawClean) ? "female" : /\b(male|man|boy)\b/i.test(rawClean) ? "male" : /prefer not to say|rather not say|skip/i.test(rawClean) ? "not specified" : "";
+      if (g) {
+        visitorProfile.gender = g;
+        localPersonalKnowledge.gender = g;
+        localPersonalKnowledge.updatedAt = new Date().toISOString();
+        try { localStorage.setItem(LOCAL_PERSONAL_KNOWLEDGE_KEY, JSON.stringify(localPersonalKnowledge)); } catch(e) {}
+        visitorOnboardingStep = "ready";
+        const prompt = `Thank you, ${visitorProfile.name || "my friend"}. We are all set. What would you like to talk about?`;
+        displayQA(rawClean, prompt);
+        botSpeak(prompt);
+        return;
+      }
+    }
     lastInteractionTime = Date.now();
     idlePromptSent = false;
 
@@ -4999,7 +5058,7 @@ ${window.__charandasModeHint || ""}`;
   let lastSpokenText = "";
   let lastSpokenAt = 0;
   function botSpeak(txt) {
-    if (!companionSelectionConfirmed) return;
+    if (!companionSelectionConfirmed || !handsFreeActive) return;
     if (!("speechSynthesis" in window) || suppressSpeechUntilNextUserInput) return;
     const clean = makeSpeechFriendlyText(txt);
     if (!clean) return;
@@ -5052,6 +5111,10 @@ ${window.__charandasModeHint || ""}`;
       clearInterval(talkAnimationInterval);
     };
 
+    // Pause recognition while Charan speaks so the microphone does not transcribe its own loudspeaker output.
+    // Mark speaking before stopping recognition; its onend handler must not restart the mic over voice output.
+    isSpeaking = true;
+    if (handsFreeActive && speechRec) { try { speechRec.stop(); } catch (e) {} }
     // Browser voices are device-provided; short clauses and natural pauses sound less robotic.
     // A real interruption is handled by the active SpeechRecognition session above.
     window.speechSynthesis.speak(u);
@@ -5499,12 +5562,19 @@ ${window.__charandasModeHint || ""}`;
    document.querySelectorAll('.body-motion-btn').forEach(btn=>{btn.hidden=(mode==='head');});
    try{localStorage.setItem('garrf_companion_display',mode)}catch(e){}
  };
- document.getElementById('mitrPersonaSelect')?.addEventListener('change',e=>{companionSelectionConfirmed=true;window.setMitrPersona(e.target.value);});
+ document.getElementById('mitrPersonaSelect')?.addEventListener('change',e=>{
+   const chosen=String(e.target.value||'').toLowerCase(); if(!chosen)return;
+   companionSelectionConfirmed=true; window.setMitrPersona(chosen);
+   const voiceSel=document.getElementById('indianVoiceSelect'); if(voiceSel){voiceSel.value='auto';userProfile.voiceId='auto';}
+   updateVoiceGenderOptions(false);
+   if(handsFreeActive){ beginVisitorOnboarding(); }
+   else { visitorOnboardingStep='waiting-for-handsfree'; displayQA('Companion selected','Your companion is ready. Press Hands-Free when you want to start a spoken conversation.'); }
+ });
  canvas.addEventListener('pointermove',e=>{const r=canvas.getBoundingClientRect();const nx=((e.clientX-r.left)/r.width-.5)*2,ny=((e.clientY-r.top)/r.height-.5)*2;gazeX=Math.max(-7,Math.min(7,nx*7));gazeY=Math.max(-5,Math.min(5,ny*5));});
  canvas.addEventListener('pointerleave',()=>{gazeX=0;gazeY=0;});
  document.addEventListener('DOMContentLoaded',()=>{
    let mode='head',who='rupali',style='portrait';try{mode=localStorage.getItem('garrf_companion_display')||'head';who=localStorage.getItem('garrf_mitr_face_persona')||'rupali';style=localStorage.getItem('garrf_mitr_face_style')||'portrait';if(who==='hema')who='rupali'}catch(e){}
-   const sel=document.getElementById('mitrPersonaSelect');if(sel)sel.value=who;window.setMitrPersona(who);window.setMitrFaceStyle(style);window.setCompanionDisplay(mode);
+   const sel=document.getElementById('mitrPersonaSelect');window.setMitrPersona(who);if(sel)sel.value='';companionSelectionConfirmed=false;window.setMitrFaceStyle(style);window.setCompanionDisplay(mode);
  });
  requestAnimationFrame(draw);
 })();
@@ -6383,6 +6453,18 @@ function renderMouthAndLips(cx, cy, p, mood, isFemale) {
   }
   // Set 5 gets individual, visually distinct palettes for the two additional personas.
   window.__garrfPersonaRulesV34=rules;
+})();
+</script>
+
+<script id="charandas-v49-bottom-selection-layout">
+(function(){
+  function moveSelectionDown(){
+    const bar=document.querySelector('.persona-quick-bar');
+    const controls=document.querySelector('.face-display-controls');
+    const footer=document.querySelector('.bottom-dock');
+    if(bar&&controls&&footer&&bar.parentNode){ controls.insertAdjacentElement('afterend',bar); }
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',moveSelectionDown,{once:true}); else moveSelectionDown();
 })();
 </script>
 </body>
