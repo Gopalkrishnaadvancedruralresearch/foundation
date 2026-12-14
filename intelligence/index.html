@@ -2026,7 +2026,8 @@
   let publicBuddyKnowledgeEntries = [];
   let antEngageConversations = [];
 
-  const PUBLIC_BUDDY_INTRO = "Namaste! I am Charan Das, the GARRF brain for robots and one member of the GARRF AI companion family. I do not know you yet, so please introduce yourself or simply chat with me. I can share public GARRF information and help you find the right specialist. My brother SitaRam knows the virtual-lab catalogue in greater detail, my sister Prakruthi helps with enquiries and lab access, and WhatsGARRF lets you explore our other bot colleagues individually. You can chat first without signing in. If you later want your history to continue across visits or devices, I can explain the sign-in option. No pressure.";
+  const PUBLIC_BUDDY_INTRO = "Hi, you are not logged in. You can start chatting whenever you are ready.";
+  let companionSelectionConfirmed = false;
 
   const PUBLIC_BUDDY_LOCAL_KEY = "charandas_open_buddy_history_v1";
   const LOCAL_PERSONAL_KNOWLEDGE_KEY = "charandas_local_personal_knowledge_v1";
@@ -2177,10 +2178,41 @@
   }
 
   function publicBuddyReply(userText, q) {
+    loadLocalPersonalKnowledge();
+    const today = new Date();
+    if (/\b(what is today|what day is it|today.?s date|date today|what.?s the date)\b/i.test(q)) {
+      return {answer:`Today is ${today.toLocaleDateString(undefined,{weekday:"long",year:"numeric",month:"long",day:"numeric"})}.`,links:[]};
+    }
+    if (/\b(who made you|who created you|who developed you|your creator|who is your developer)\b/i.test(q)) {
+      return {answer:"I was created by Dr. Annamdas Venu Gopal Madhav for Gopalkrishna Advanced Rural Research Foundation (GARRF), India. Website: https://garrf.in. I am Charan Das, a humanoid and robot brain. You can also meet Prakruthi and SitaRam through GARRF.",links:[{label:"GARRF",url:"https://garrf.in"},{label:"Prakruthi and SitaRam",url:"https://garrf.in/WhatsGARRF/"}]};
+    }
+    if (/\b(what do you remember|do you remember|what did i tell you about|my grandparents|grandparents names|grandfather|grandmother)\b/i.test(q)) {
+      const corpus = [...publicBuddySessionLog.map(x=>x.user), localPersonalKnowledge.notes||""].join("\n");
+      const lines = corpus.split(/[\n.!?]+/).map(x=>x.trim()).filter(Boolean);
+      const terms = q.split(/\W+/).filter(x=>x.length>3);
+      const found = lines.filter(line=>/(grandparent|grandfather|grandmother|grandpa|grandma|granddad|granny)/i.test(line) || (terms.some(t=>line.toLowerCase().includes(t)) && /(name is|called)/i.test(line)));
+      if(found.length) return {answer:`I found this in the conversation history saved on this device: ${found.slice(-3).join("; ")}.`,links:[]};
+    }
+    const mathMatch = q.match(/(?:what is|calculate|work out|solve)?\s*(-?\d+(?:\.\d+)?)\s*([+*/x×÷-])\s*(-?\d+(?:\.\d+)?)(?:\s*(?:%|percent))?\s*$/i);
+    if (mathMatch) {
+      const a=Number(mathMatch[1]), b=Number(mathMatch[3]), op=mathMatch[2];
+      const value=op==='+'?a+b:op==='-'?a-b:(op==='*'||op.toLowerCase()==='x'||op==='×')?a*b:(op==='÷'||op==='/')?(b===0?null:a/b):null;
+      if(value!==null) return {answer:`${a} ${op} ${b} = ${Number(value.toFixed(10))}.`,links:[]};
+    }
+    const knownName = publicBuddyProfile.preferredName || localPersonalKnowledge.preferredName;
+    if (/\b(prakruthi|prakriti)\b/i.test(q)) return {answer:"Prakruthi is the GARRF companion for enquiries and guidance. You can meet her through WhatsGARRF.",links:[{label:"Meet Prakruthi",url:"https://garrf.in/WhatsGARRF/"}]};
+    if (/\b(sitaram|sita ram)\b/i.test(q)) return {answer:"SitaRam can help you explore GARRF's virtual-lab catalogue and learning resources. You can meet him through WhatsGARRF.",links:[{label:"Meet SitaRam",url:"https://garrf.in/WhatsGARRF/"}]};
+    if (/\b(what is my name|do you know my name|what should you call me)\b/i.test(q))
+      return {answer:knownName?`You asked me to call you ${knownName}.`:`I don't know your name yet. What should I call you?`,links:[]};
+    if (/\b(hi|hello|hey|namaste)\b/i.test(q) && !knownName)
+      return {answer:"Hi! What is your name, and how would you like me to address you—Mr, Ms, or simply by your name?",links:[]};
     const rememberName = q.match(/\b(?:my name is|call me|i am|i'm)\s+([a-z][a-z .'-]{1,40})/i);
     if (rememberName && !/^(fine|good|okay|ok|happy|sad|tired|here)$/i.test(rememberName[1].trim())) {
       publicBuddyProfile.preferredName = rememberName[1].trim().replace(/[.!?]+$/, "");
-      return { answer: `It is lovely to meet you, ${publicBuddyProfile.preferredName}. I will use that name during this visit. What would you like to explore?`, links: [] };
+      const titleMatch=q.match(/\b(mr|mr\.|mister|ms|ms\.|miss|mrs|madam)\b/);
+      publicBuddyProfile.title=titleMatch?titleMatch[1].replace(/\.$/,""):"";
+      publicBuddySessionLog.push({at:new Date().toISOString(),user:userText,reply:`Nice to meet you, ${publicBuddyProfile.preferredName}.`}); savePublicBuddyHistory();
+      return { answer: `Nice to meet you, ${publicBuddyProfile.title?publicBuddyProfile.title+" ":""}${publicBuddyProfile.preferredName}. What would you like to talk about?`, links: [] };
     }
     if(/\b(suicid|kill myself|end my life|want to die|self harm|hurt myself|not worth living)\b/i.test(q)){
       return {answer:"I am really glad you told me. You do not have to face this moment alone, and this feeling can change even if it feels permanent right now. Are you in immediate danger, or have you taken steps to hurt yourself? Please move away from anything you could use to harm yourself, go sit with someone you trust, and tell them plainly that you need them to stay with you. If danger is immediate, call your local emergency number now (112 in India) or go to the nearest emergency department. You can also find a local crisis line at https://findahelpline.com. I can listen while you take the next safe step.",links:[{label:"Find a crisis helpline",url:"https://findahelpline.com"}]};
@@ -2241,12 +2273,12 @@
   async function handlePublicBuddyInteraction(userText, normalizedQuestion) {
     const result = publicBuddyReply(userText, normalizedQuestion);
     let reply = result.answer;
+    if (publicBuddySessionLog.length === 0 && !publicBuddyProfile.preferredName && !localPersonalKnowledge.preferredName && !/\b(my name is|call me|i am|i'm)\b/i.test(userText) && !/what name|what should i call you/i.test(reply)) {
+      reply += " What name should I call you, and would you prefer Mr, Ms, or just your name?";
+    }
     // Keep public replies conversational; do not append a long disclaimer to every new chat.
     const isSensitiveMoment = /\b(suicid|kill myself|end my life|want to die|self harm|hurt myself|not worth living|depressed|hopeless|lonely|sad|crying|grief|cheated|heartbreak)\b/i.test(normalizedQuestion);
-    if (!publicBuddyTrustInvitationShown && publicBuddySessionLog.length >= 4 && !isSensitiveMoment) {
-      reply += "\n\nYou can also teach me about yourself using ‘Teach Charan Das · My Local Knowledge’. I can use those notes in future chats on this device without a password. This is local knowledge retrieval, not AI model training.";
-      publicBuddyTrustInvitationShown = true;
-    }
+
     publicBuddySessionLog.push({ at: new Date().toISOString(), user: userText, reply });
     if (publicBuddySessionLog.length > 60) publicBuddySessionLog.shift();
     savePublicBuddyHistory();
@@ -3917,13 +3949,22 @@ $("mic").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecogn
     if (farewellMsg) displayQA("Hands-Free Mode", farewellMsg);
   }
 
-  function startHandsFreeRecognition() {
+  async function startHandsFreeRecognition() {
     // Starting the microphone is an explicit user action, including in Public Buddy mode.
     suppressSpeechUntilNextUserInput = false;
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
       alert("Speech Recognition requires Chrome, Edge, or Android browser.");
       return;
+    }
+    try {
+      if (navigator.mediaDevices?.getUserMedia) {
+        const permissionStream = await navigator.mediaDevices.getUserMedia({audio:true});
+        permissionStream.getTracks().forEach(track=>track.stop());
+      }
+    } catch(err) {
+      handsFreeActive=false; document.getElementById("micBtn")?.classList.remove("mic-active");
+      displayQA("Microphone permission","Please allow microphone access in your browser to use hands-free conversation."); return;
     }
     speechRec = new SpeechRecognition();
     speechRec.continuous = true;
@@ -3935,7 +3976,7 @@ $("mic").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecogn
       const last = event.results.length - 1;
       const text = event.results[last][0].transcript.trim();
       if (!text) return;
-      if (/^(stop|stop speaking|be quiet|silence|please stop|stop now|that's enough|that is enough)[.!\s]*$/i.test(text)) {
+      if (/^(stop|stop speaking|be quiet|silence|please stop|stop now|that's enough|that is enough|shut up)[.!\s]*$/i.test(text)) {
         try { window.speechSynthesis?.cancel(); } catch(e) {}
         isSpeaking = false; window.__garrfFaceSpeaking = false;
         window.__garrfSyncOriginalMitrSpeaking?.(false);
@@ -3962,6 +4003,7 @@ $("mic").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecogn
         botSpeak(ack);
         return;
       }
+      if (/^(start|start speaking|speak|continue|resume)[.!\s]*$/i.test(text)) { suppressSpeechUntilNextUserInput=false; if(!handsFreeActive){ handsFreeActive=true; document.getElementById("micBtn")?.classList.add("mic-active"); } displayQA(text,"I'm listening. Go ahead."); botSpeak("I'm listening. Go ahead."); return; }
       handleBotInteraction(text);
     };
 
@@ -4074,8 +4116,14 @@ $("mic").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecogn
     lastInteractionTime = Date.now();
     idlePromptSent = false;
 
-    // Answer local time directly for signed-out visitors too; no AI or network needed.
+    // Device-local date/time and simple arithmetic work offline, before login.
     const normalizedEarly = rawClean.toLowerCase().replace(/[?.,!:;]/g, " ").replace(/\s+/g, " ").trim();
+    if (/\b(what is today|what day is it|today.?s date|date today|what.?s the date)\b/i.test(normalizedEarly)) { const d=new Date(); const a=`Today is ${d.toLocaleDateString(undefined,{weekday:"long",year:"numeric",month:"long",day:"numeric"})}.`; displayQA(rawClean,a); botSpeak(a); return; }
+    const percentOf = normalizedEarly.match(/(?:what is|calculate)?\s*(\d+(?:\.\d+)?)\s*%?\s*percent\s*of\s*(\d+(?:\.\d+)?)/i) || normalizedEarly.match(/(?:what is|calculate)?\s*(\d+(?:\.\d+)?)%\s*of\s*(\d+(?:\.\d+)?)/i);
+    if (percentOf) { const pct=Number(percentOf[1]),base=Number(percentOf[2]),ans=`${pct}% of ${base} = ${Number((pct*base/100).toFixed(10))}.`;displayQA(rawClean,ans);botSpeak(ans);return; }
+    const arithmetic = normalizedEarly.match(/(?:what is|calculate|work out)?\s*(-?\d+(?:\.\d+)?)\s*(plus|minus|multiplied by|times|divided by|over|[+*/x×÷-])\s*(-?\d+(?:\.\d+)?)/i);
+    if (arithmetic) { const a=Number(arithmetic[1]),b=Number(arithmetic[3]),word=arithmetic[2].toLowerCase(),op=({plus:'+',minus:'-',times:'*','multiplied by':'*','divided by':'/','over':'/'}[word]||word); const v=op==='+'?a+b:op==='-'?a-b:(op==='*'||op==='x'||op==='×')?a*b:(op==='÷'||op==='/')?(b===0?null:a/b):null; if(v!==null){const ans=`${a} ${op} ${b} = ${Number(v.toFixed(10))}.`;displayQA(rawClean,ans);botSpeak(ans);return;} }
+    if (/\b(who made you|who created you|who developed you|your creator)\b/i.test(normalizedEarly)) { const ans="I was created by Dr. Annamdas Venu Gopal Madhav for Gopalkrishna Advanced Rural Research Foundation (GARRF), India. I am Charan Das, the brain for robots."; displayQA(rawClean,ans); botSpeak(ans); return; }
     if (/\b(what time(?: is it| now)?|what is (?:the )?time(?: now)?|current time|time now|tell me the time|what's the time)\b/i.test(normalizedEarly)) {
       const now = new Date();
       const timeAnswer = `It is ${now.toLocaleTimeString([], {hour:"numeric", minute:"2-digit"})} now.`;
@@ -4951,6 +4999,7 @@ ${window.__charandasModeHint || ""}`;
   let lastSpokenText = "";
   let lastSpokenAt = 0;
   function botSpeak(txt) {
+    if (!companionSelectionConfirmed) return;
     if (!("speechSynthesis" in window) || suppressSpeechUntilNextUserInput) return;
     const clean = makeSpeechFriendlyText(txt);
     if (!clean) return;
@@ -5450,7 +5499,7 @@ ${window.__charandasModeHint || ""}`;
    document.querySelectorAll('.body-motion-btn').forEach(btn=>{btn.hidden=(mode==='head');});
    try{localStorage.setItem('garrf_companion_display',mode)}catch(e){}
  };
- document.getElementById('mitrPersonaSelect')?.addEventListener('change',e=>window.setMitrPersona(e.target.value));
+ document.getElementById('mitrPersonaSelect')?.addEventListener('change',e=>{companionSelectionConfirmed=true;window.setMitrPersona(e.target.value);});
  canvas.addEventListener('pointermove',e=>{const r=canvas.getBoundingClientRect();const nx=((e.clientX-r.left)/r.width-.5)*2,ny=((e.clientY-r.top)/r.height-.5)*2;gazeX=Math.max(-7,Math.min(7,nx*7));gazeY=Math.max(-5,Math.min(5,ny*5));});
  canvas.addEventListener('pointerleave',()=>{gazeX=0;gazeY=0;});
  document.addEventListener('DOMContentLoaded',()=>{
