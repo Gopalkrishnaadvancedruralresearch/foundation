@@ -18,8 +18,13 @@ main{max-width:1250px;margin:22px auto;padding:0 16px;display:grid;grid-template
 
 .avatar-wrap{padding:16px;background:#eaf1f4}
 .portrait-box{max-width:480px;margin:auto;position:relative;border-radius:14px;overflow:hidden;background:#dbe5e9;aspect-ratio:4/4.2}
-.portrait-box img{width:100%;height:100%;object-fit:cover;display:block}
-.status{position:absolute;left:12px;bottom:12px;background:#102e45e8;color:white;border-radius:99px;padding:7px 11px;font-size:12px}
+.portrait-box img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;transition:opacity 220ms ease}
+#faceIdle{opacity:1;z-index:1}
+#faceSpeak{opacity:0;z-index:2}
+.portrait-box.speaking #faceSpeak{opacity:1}
+.portrait-box.speaking #faceIdle{opacity:0.15}
+
+.status{position:absolute;left:12px;bottom:12px;z-index:3;background:#102e45e8;color:white;border-radius:99px;padding:7px 11px;font-size:12px}
 .status i{display:inline-block;width:8px;height:8px;background:#65d69f;border-radius:50%;margin-right:6px}
 .status.locked i{background:#f59e0b}
 
@@ -44,38 +49,12 @@ main{max-width:1250px;margin:22px auto;padding:0 16px;display:grid;grid-template
 
 /* Colorful 3x3 Phone Dial Pad */
 .keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
-.key{
-  min-height:92px;
-  border:0;
-  border-radius:18px;
-  padding:12px 8px;
-  text-align:center;
-  cursor:pointer;
-  color:white;
-  display:flex;
-  flex-direction:column;
-  justify-content:center;
-  align-items:center;
-  gap:5px;
-  box-shadow:0 6px 14px #102e4522, inset 0 1px 0 #ffffff44;
-  transition:transform .1s ease,filter .15s ease,opacity .2s ease;
-}
+.key{min-height:92px;border:0;border-radius:18px;padding:12px 8px;text-align:center;cursor:pointer;color:white;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;box-shadow:0 6px 14px #102e4522, inset 0 1px 0 #ffffff44;transition:transform .1s ease,filter .15s ease,opacity .2s ease}
 .key:not(:disabled):hover{filter:brightness(1.07);transform:translateY(-2px)}
 .key:not(:disabled):active{transform:translateY(1px) scale(.97)}
 .key:disabled{opacity:.38;cursor:not-allowed;filter:grayscale(.65);box-shadow:none;transform:none}
-.key .num{
-  font-size:28px;
-  font-weight:800;
-  line-height:1;
-  text-shadow:0 2px 4px #00000028;
-}
-.key strong{
-  font-size:11px;
-  line-height:1.2;
-  letter-spacing:.03em;
-  text-transform:uppercase;
-  opacity:.96;
-}
+.key .num{font-size:28px;font-weight:800;line-height:1;text-shadow:0 2px 4px #00000028}
+.key strong{font-size:11px;line-height:1.2;letter-spacing:.03em;text-transform:uppercase;opacity:.96}
 
 .key.c1{background:linear-gradient(145deg,#2563eb,#1d4ed8)}
 .key.c2{background:linear-gradient(145deg,#7c3aed,#5b21b6)}
@@ -118,8 +97,9 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 16px 24p
 <section class="panel" aria-label="AI Junior speaking panel">
   <h2>AI Júnior Venu Gopal · Speaking</h2>
   <div class="avatar-wrap">
-    <div class="portrait-box">
-      <img id="face" src="assets/1.gif" alt="AI Júnior Venu Gopal portrait">
+    <div class="portrait-box" id="portraitBox">
+      <img id="faceIdle" src="assets/1.gif" alt="AI Júnior Venu Gopal standby">
+      <img id="faceSpeak" src="assets/2.gif" alt="AI Júnior Venu Gopal speaking">
       <span class="status locked" id="status"><i></i> LOCKED · PRESS TALK</span>
     </div>
   </div>
@@ -196,7 +176,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 16px 24p
       <p class="note" id="formNote">This prototype prepares a local preview only. It does not send email or store personal details.</p>
     </div>
 
-    <p class="note">Uses only <code>assets/1.gif</code>–<code>assets/4.gif</code>. Microphone access requires browser support and HTTPS or localhost.</p>
+    <p class="note">Uses only <code>assets/1.gif</code> (idle) and <code>assets/2.gif</code> (speaking). Microphone access requires browser support and HTTPS or localhost.</p>
   </div>
 </section>
 </main>
@@ -216,16 +196,17 @@ const scripts = {
   8: 'Welcome, GARRF staff member. Please provide your details and the subject of your request.'
 };
 
-const GIF_BASE = 'assets/';
-const GIF_POOL = ['1.gif', '2.gif', '3.gif', '4.gif'];
-const GIF_ROLES = {
-  idle: '1.gif',
-  greeting: '3.gif',
-  welcome: '4.gif'
-};
-
 const $ = id => document.getElementById(id);
-let recognition = null, gifTimer = null, activeGif = '', unlocked = false;
+let recognition = null, fallbackTimer = null, unlocked = false;
+
+$('faceIdle').onerror = () => {
+  console.warn('Missing assets/1.gif');
+  setStatus('1.GIF MISSING', true);
+};
+$('faceSpeak').onerror = () => {
+  console.warn('Missing assets/2.gif');
+  setStatus('2.GIF MISSING', true);
+};
 
 function setStatus(s, locked = false){
   const el = $('status');
@@ -238,81 +219,33 @@ function setControlsUnlocked(isOpen){
   document.querySelectorAll('.lockable').forEach(el => { el.disabled = !isOpen; });
 }
 
-function setAvatarGif(file, forceRestart = false){
-  const src = GIF_BASE + file;
-  const img = $('face');
-  img.onerror = () => {
-    console.warn('Failed to load avatar GIF:', src);
-    setStatus('GIF MISSING', true);
-  };
-  if (!forceRestart && activeGif === src) return;
-  activeGif = src;
-  img.src = '';
-  requestAnimationFrame(() => { img.src = src; });
+function setSpeakingState(isSpeaking){
+  $('portraitBox').classList.toggle('speaking', isSpeaking);
 }
 
-function stopGifPlayback(returnToIdle = true){
-  clearInterval(gifTimer);
-  gifTimer = null;
-  if (returnToIdle) {
-    activeGif = '';
-    setAvatarGif(GIF_ROLES.idle, true);
-  }
+function clearFallbackTimer(){
+  clearTimeout(fallbackTimer);
+  fallbackTimer = null;
 }
 
-function hashText(str){
-  let h = 0;
-  for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
-  return h;
-}
-
-function pickTwoDistinctGifs(seedStr){
-  const pool = [...GIF_POOL];
-  const idxA = hashText(seedStr) % pool.length;
-  const first = pool.splice(idxA, 1)[0];
-  const idxB = hashText(seedStr + '|alt') % pool.length;
-  const second = pool[idxB];
-  return [first, second];
-}
-
-function pickGifPlanForText(text){
-  const clean = (text || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').trim();
-  const words = clean ? clean.split(/\s+/) : [];
-  const clauses = (text || '').split(/[.!?,;]+/).map(s => s.trim()).filter(Boolean);
-
-  if (words.length <= 3) {
-    if (/\b(hello|hi|hey|namaste)\b/.test(clean)) return [GIF_ROLES.greeting];
-    if (/\b(welcome)\b/.test(clean)) return [GIF_ROLES.welcome];
-  }
-  if (clauses.length >= 2 || words.length > 3) {
-    return pickTwoDistinctGifs(clean || 'default');
-  }
-  return [GIF_ROLES.greeting];
-}
-
-function startGifForSpeech(text, estimatedMs = 2400){
-  stopGifPlayback(false);
-  const sequence = pickGifPlanForText(text);
-  setAvatarGif(sequence[0], true);
-  if (sequence.length < 2) return;
-
-  const swapIntervalMs = Math.max(1200, Math.min(2400, Math.round(estimatedMs / 2)));
-  let step = 0;
-  gifTimer = setInterval(() => {
-    step = (step + 1) % sequence.length;
-    setAvatarGif(sequence[step], true);
-  }, swapIntervalMs);
+function stopSpeakingVisuals(){
+  clearFallbackTimer();
+  setSpeakingState(false);
 }
 
 function say(text){
   $('transcript').textContent = text;
   const estMs = Math.max(1800, text.length * 60);
 
-  startGifForSpeech(text, estMs);
+  clearFallbackTimer();
+  setSpeakingState(true);
 
   if (!('speechSynthesis' in window)) {
     setStatus('TEXT ONLY');
-    setTimeout(() => { setStatus('STANDBY'); stopGifPlayback(true); }, estMs);
+    fallbackTimer = setTimeout(() => {
+      stopSpeakingVisuals();
+      setStatus('STANDBY');
+    }, estMs);
     return;
   }
 
@@ -323,19 +256,30 @@ function say(text){
   const chosen = available.find(v => v.lang.toLowerCase().startsWith(u.lang.slice(0, 2)));
   if (chosen) u.voice = chosen;
 
-  u.onstart = () => setStatus('SPEAKING');
+  u.onstart = () => {
+    setStatus('SPEAKING');
+    setSpeakingState(true);
+  };
   u.onend = () => {
+    stopSpeakingVisuals();
     setStatus('STANDBY');
-    stopGifPlayback(true);
   };
   u.onerror = () => {
+    stopSpeakingVisuals();
     setStatus('STANDBY');
-    stopGifPlayback(true);
   };
+
+  // Safety fallback in case a browser drops onend
+  fallbackTimer = setTimeout(() => {
+    if (!speechSynthesis.speaking) {
+      stopSpeakingVisuals();
+      setStatus('STANDBY');
+    }
+  }, estMs + 4000);
+
   speechSynthesis.speak(u);
 }
 
-// First button unlocks everything and immediately starts talking
 $('talkBtn').onclick = () => {
   if (!unlocked) setControlsUnlocked(true);
   say(scripts.welcome);
@@ -345,8 +289,8 @@ $('speakBtn').onclick = () => say(scripts.welcome);
 
 $('stopBtn').onclick = () => {
   speechSynthesis.cancel();
-  if (recognition) recognition.stop();
-  stopGifPlayback(true);
+  if (recognition) { try { recognition.stop(); } catch(_){} }
+  stopSpeakingVisuals();
   setStatus('STANDBY');
 };
 
@@ -363,8 +307,8 @@ $('resetBtn').onclick = () => {
   ['name','email','mobile','org','message'].forEach(id => $(id).value = '');
   $('transcript').textContent = 'Session reset. Press "Talk" to begin again.';
   speechSynthesis.cancel();
-  if (recognition) recognition.stop();
-  stopGifPlayback(true);
+  if (recognition) { try { recognition.stop(); } catch(_){} }
+  stopSpeakingVisuals();
   setControlsUnlocked(false);
   setStatus('LOCKED · PRESS TALK', true);
 };
@@ -388,7 +332,10 @@ $('micBtn').onclick = () => {
   recognition.lang = $('language').value;
   recognition.interimResults = false;
   recognition.maxAlternatives = 1;
-  recognition.onstart = () => setStatus('LISTENING');
+  recognition.onstart = () => {
+    stopSpeakingVisuals();
+    setStatus('LISTENING');
+  };
   recognition.onresult = e => {
     const t = e.results[0][0].transcript;
     const low = t.toLowerCase();
@@ -398,9 +345,9 @@ $('micBtn').onclick = () => {
     say(answer);
   };
   recognition.onerror = e => {
+    stopSpeakingVisuals();
     setStatus('MICROPHONE ERROR');
     $('transcript').textContent = 'Microphone error: ' + e.error + '. You can type or select a dial pad option.';
-    stopGifPlayback(true);
   };
   recognition.onend = () => {
     if ($('status').textContent.includes('LISTENING')) setStatus('STANDBY');
