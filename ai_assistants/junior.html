@@ -1,12 +1,345 @@
-const RING_VOICE_LINES = {
-  'en-IN': 'Incoming call from AI Júnior Venu Gopal. Please wait, connecting now.',
-  'te-IN': 'ఏఐ జూనియర్ వేణు గోపాల్ నుండి కాల్ వస్తోంది. దయచేసి వేచి ఉండండి.',
-  'hi-IN': 'एआई जूनियर वेणु गोपाल की कॉल आ रही है। कृपया प्रतीक्षा करें।',
-  'ta-IN': 'ஏஐ ஜூனியர் வேணு கோபால் அழைப்பு வருகிறது. தயவுசெய்து காத்திருக்கவும்.',
-  'kn-IN': 'ಎಐ ಜೂನಿಯರ್ ವೇಣು ಗೋಪಾಲ್ ಕರೆ ಬರುತ್ತಿದೆ. ದಯವಿಟ್ಟು ನಿರೀಕ್ಷಿಸಿ.'
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Júnior Venu Gopal | Personal Call &amp; Telephone Agent</title>
+<style>
+:root{
+  --navy:#12324a;--blue:#176b87;--bg:#f2f6f8;--ink:#20313d;
+  --muted:#657784;--line:#dce5ea;--green:#16845b;--red:#b91c1c;--amber:#b45309;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+header{background:linear-gradient(110deg,#102e45,#17617a);color:#fff;padding:18px 22px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header h1{font-size:clamp(20px,3vw,28px);margin:0}
+header p{margin:3px 0 0;color:#d7e8ef;font-size:13px}
+.tag{border:1px solid #7da6b7;border-radius:99px;padding:6px 12px;font-size:12px}
+
+main{max-width:1180px;margin:22px auto;padding:0 16px;display:grid;grid-template-columns:minmax(320px,1.05fr) minmax(280px,0.95fr);gap:18px;align-items:start}
+body:not(.has-right):not(.phone-mode) main{grid-template-columns:minmax(320px,620px);justify-content:center}
+
+.panel{background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 8px 26px #17394d0b;overflow:hidden}
+.panel h2{font-size:18px;margin:0;padding:16px 18px;border-bottom:1px solid var(--line);color:var(--navy);display:flex;align-items:center;justify-content:space-between;gap:8px}
+
+.avatar-wrap{padding:16px;background:#eaf1f4}
+.portrait-box{
+  max-width:520px;width:100%;margin:auto;position:relative;
+  border-radius:16px;overflow:hidden;background:#0f2738;aspect-ratio:1/1;
+}
+.portrait-box img,.portrait-box video{
+  position:absolute;inset:0;width:100%;height:100%;
+  object-fit:contain;object-position:center center;display:block;
+}
+#faceIdle{z-index:1;opacity:1;background:transparent}
+#avatarVideo{z-index:2;opacity:0;pointer-events:none;background:#0f2738}
+.portrait-box.playing #avatarVideo{opacity:1}
+.portrait-box.playing #faceIdle{opacity:0}
+
+.pad-overlay{
+  position:absolute;inset:0;z-index:4;
+  background:linear-gradient(180deg,rgba(11,30,45,.52),rgba(11,30,45,.82));
+  backdrop-filter:blur(2px);
+  display:flex;flex-direction:column;justify-content:center;padding:16px;
+  opacity:0;visibility:hidden;pointer-events:none;transition:opacity .2s,visibility .2s;
+}
+.pad-overlay.show{opacity:1;visibility:visible;pointer-events:auto}
+.pad-top{display:flex;align-items:center;justify-content:space-between;color:#e6f2f7;font-size:12px;margin-bottom:10px}
+.mini-btn{border:1px solid #ffffff55;background:#102e45cc;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:650;cursor:pointer}
+
+.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.key{min-height:72px;border:0;border-radius:14px;padding:8px 6px;color:#fff;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-weight:700}
+.key:disabled{opacity:.35;cursor:not-allowed}
+.key.selected{outline:3px solid #fff;outline-offset:2px}
+.key .num{font-size:22px;line-height:1}.key strong{font-size:10px;text-transform:uppercase;letter-spacing:.03em}
+.c1{background:#2563eb}.c2{background:#7c3aed}.c3{background:#0891b2}.c4{background:#d97706}
+.c5{background:#059669}.c6{background:#db2777}.c7{background:#4f46e5}.c8{background:#0d9488}.c9{background:#dc2626}
+.cm{grid-column:1/-1;min-height:58px;background:linear-gradient(145deg,#b45309,#78350f)}
+
+.ring-overlay{
+  position:absolute;inset:0;z-index:5;
+  background:radial-gradient(circle at center,rgba(16,46,69,.58),rgba(11,31,48,.84));
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#fff;cursor:pointer;padding:18px;text-align:center;
+}
+.ring-overlay.hidden{opacity:0;pointer-events:none}
+.status{position:absolute;left:12px;bottom:12px;z-index:6;background:#102e45e8;color:#fff;border-radius:99px;padding:6px 11px;font-size:12px}
+
+.controls{display:flex;gap:10px;flex-wrap:wrap;padding:0 18px 14px}
+.btn{border:0;border-radius:10px;padding:10px 15px;font-weight:650;cursor:pointer;background:#e9f1f4;color:var(--navy)}
+.btn.primary{background:var(--blue);color:#fff}.btn.success{background:var(--green);color:#fff}
+.btn.danger{background:#fee2e2;color:var(--red)}.btn:disabled{opacity:.4;cursor:not-allowed}
+
+.status-bar{margin:0 18px 18px;border:1px solid var(--line);border-radius:12px;padding:11px 12px;background:#fbfdfe}
+.status-bar small{display:block;color:var(--muted);margin-bottom:2px}.status-bar p{margin:0;font-weight:600;color:var(--navy)}
+
+.right-inner{padding:16px 18px 18px}
+.help{margin:0 0 12px;color:var(--muted);font-size:13px}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.fields label{font-size:12px;color:var(--muted)}
+input,textarea,select{width:100%;border:1px solid #cbd8df;border-radius:8px;padding:9px 10px;font:inherit;font-size:14px;margin-top:4px;background:#fff}
+.wide{grid-column:1/-1}
+.box{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fbfdfe;margin-top:10px}
+.box h3{margin:0 0 8px;font-size:15px;color:var(--navy)}
+.msg{margin-top:10px;padding:10px;border-radius:10px;background:#f0f8fa;border:1px solid #bde0ea;font-size:13px;white-space:pre-wrap;display:none}
+.msg.show{display:block}
+.slots{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.slot-chip{border:1px solid #cbd8df;background:#fff;color:var(--navy);border-radius:8px;padding:6px 10px;font-size:12px;font-weight:650;cursor:pointer}
+.slot-chip.active{background:var(--blue);color:#fff;border-color:var(--blue)}
+
+#enquiryPanel,#mPanel{display:none}
+body.form-open #enquiryPanel{display:block}
+body.phone-mode #enquiryPanel{display:none}
+body.phone-mode #mPanel{display:block}
+
+body.phone-mode header,
+body.phone-mode footer,
+body.phone-mode .controls,
+body.phone-mode .status-bar{display:none}
+body.phone-mode main{max-width:1040px;margin:16px auto;grid-template-columns:minmax(320px,460px) 1fr}
+body.phone-mode .portrait-box{max-width:100%;aspect-ratio:3/4}
+body.phone-mode #avatarVideo{display:none}
+body.phone-mode #faceIdle{opacity:1;z-index:1}
+
+.phone-hud{
+  position:absolute;inset:0;z-index:5;display:none;flex-direction:column;justify-content:space-between;
+  padding:16px;color:#fff;
+  background:linear-gradient(180deg,rgba(10,26,39,.34) 0%,rgba(10,26,39,.18) 42%,rgba(10,26,39,.72) 100%);
+}
+body.phone-mode .phone-hud{display:flex}
+.phone-top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px}
+.phone-pill{background:rgba(16,46,69,.82);border:1px solid rgba(255,255,255,.25);border-radius:99px;padding:6px 11px;font-weight:700}
+.phone-drawer{background:rgba(16,46,69,.82);border:1px solid rgba(255,255,255,.22);border-radius:16px;padding:12px;display:grid;gap:8px;backdrop-filter:blur(2px)}
+.phone-row{display:flex;gap:8px;flex-wrap:wrap}
+.phone-hud input,.phone-hud select{background:rgba(255,255,255,.94);color:#12324a;margin-top:0;flex:1;min-width:120px}
+.phone-transcript{font-size:13px;line-height:1.35;max-height:76px;overflow:auto;color:#e6f2f7}
+.badge{display:inline-block;padding:3px 9px;border-radius:99px;font-size:11px;font-weight:700;background:#fef3c7;color:#92400e}
+.badge.ok{background:#dcfce7;color:#166534}
+
+footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 16px 24px}
+@media(max-width:860px){main,body.phone-mode main{grid-template-columns:1fr}}
+@media(max-width:460px){.fields{grid-template-columns:1fr}.wide{grid-column:auto}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>AI Júnior Venu Gopal</h1>
+    <p>Personal voice avatar · Forms open only on press · M for Telephone Agent</p>
+  </div>
+  <span class="tag">Dr. Venu Gopal Personal Assistant</span>
+</header>
+
+<main>
+<section class="panel phone-panel">
+  <h2>
+    <span>AI Júnior Venu Gopal</span>
+    <button class="mini-btn" id="togglePadBtn" disabled>Keypad</button>
+  </h2>
+  <div class="avatar-wrap">
+    <div class="portrait-box" id="portraitBox">
+      <img id="faceIdle" src="assets/1.gif" alt="AI Júnior Venu Gopal standby">
+      <video id="avatarVideo" playsinline preload="none"></video>
+
+      <div class="pad-overlay" id="padOverlay">
+        <div class="pad-top">
+          <span>Choose 1–8, 9 to send, or M for More</span>
+          <button class="mini-btn" id="hidePadBtn">Hide</button>
+        </div>
+        <div class="keypad">
+          <button class="key c1 opt-key" data-option="1" disabled><span class="num">1</span><strong>STUDENT</strong></button>
+          <button class="key c2 opt-key" data-option="2" disabled><span class="num">2</span><strong>FACULTY</strong></button>
+          <button class="key c3 opt-key" data-option="3" disabled><span class="num">3</span><strong>FREELANCER</strong></button>
+          <button class="key c4 opt-key" data-option="4" disabled><span class="num">4</span><strong>ABOUT ME</strong></button>
+          <button class="key c5 opt-key" data-option="5" disabled><span class="num">5</span><strong>VISITOR</strong></button>
+          <button class="key c6 opt-key" data-option="6" disabled><span class="num">6</span><strong>PARTNER</strong></button>
+          <button class="key c7 opt-key" data-option="7" disabled><span class="num">7</span><strong>RESEARCH</strong></button>
+          <button class="key c8 opt-key" data-option="8" disabled><span class="num">8</span><strong>HOBBIES</strong></button>
+          <button class="key c9" id="verifyKey" disabled><span class="num">9</span><strong>VERIFY &amp; SEND</strong></button>
+          <button class="key cm" id="moreKey" disabled><span class="num">M</span><strong>MORE · TELEPHONE AGENT</strong></button>
+        </div>
+      </div>
+
+      <div class="phone-hud" id="phoneHud">
+        <div class="phone-top">
+          <span class="phone-pill" id="phoneTimer">LOCKED</span>
+          <button class="mini-btn" id="exitPhoneBtn" type="button">Back to Keypad</button>
+        </div>
+        <div class="phone-drawer">
+          <div class="phone-transcript" id="phoneTranscript">Pick a language, enter your 4-letter passcode, or enter your email to receive one.</div>
+          <div class="phone-row">
+            <select id="phoneLang">
+              <option value="en-IN" selected>English (IN)</option>
+              <option value="te-IN">తెలుగు (Telugu)</option>
+              <option value="hi-IN">हिन्दी (Hindi)</option>
+              <option value="ta-IN">தமிழ் (Tamil)</option>
+              <option value="kn-IN">ಕನ್ನಡ (Kannada)</option>
+            </select>
+            <input id="phoneCode" maxlength="4" placeholder="4-letter passcode">
+            <button class="btn success" id="phoneUnlockBtn" type="button">Unlock</button>
+          </div>
+          <div class="phone-row">
+            <input id="phoneEmail" type="email" placeholder="Email ID for 4-letter passcode">
+            <button class="btn" id="phoneSendCodeBtn" type="button">Send Passcode</button>
+          </div>
+          <div class="phone-row">
+            <button class="btn primary" id="phoneMicBtn" type="button" disabled>🎙 Talk</button>
+            <button class="btn danger" id="hangupPhoneBtn" type="button">Hang Up</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="ring-overlay" id="ringOverlay">
+        <div style="font-size:40px">📞</div>
+        <strong>Connecting to AI Júnior...</strong>
+        <small id="ringSub">Ringing (13s)... Tap to pick up</small>
+      </div>
+      <span class="status" id="status">RINGING</span>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn primary" id="micBtn" disabled>🎙 Talk</button>
+    <button class="btn danger" id="stopBtn" disabled>■ Stop</button>
+  </div>
+  <div class="status-bar">
+    <small>Call status</small>
+    <p id="statusText">Have patience, it will be connected.</p>
+  </div>
+</section>
+
+<section class="panel" id="enquiryPanel">
+  <h2 id="enqHeading">Enquiry Form</h2>
+  <div class="right-inner">
+    <p class="help" id="enqDesc"></p>
+    <div class="box">
+      <h3 id="enqTitle"></h3>
+      <div class="fields">
+        <label>Your Name<input id="enqName" placeholder="Full name"></label>
+        <label>Your Email<input id="enqEmail" type="email" placeholder="you@example.com"></label>
+        <label id="enqOrgLabel">Institution / Organisation<input id="enqOrg" placeholder="College, university, or company"></label>
+        <label id="enqExtraLabel">Course / Department / Role<input id="enqExtra" placeholder="Details"></label>
+        <label class="wide">Message / Enquiry<textarea id="enqMsg" rows="4" placeholder="Write your question or enquiry here..."></textarea></label>
+      </div>
+      <div class="controls" style="padding:12px 0 0">
+        <button class="btn primary" id="enqSendBtn" disabled>Verify &amp; Send Email</button>
+        <button class="btn" id="closeEnqBtn" type="button">Close</button>
+      </div>
+      <div class="msg" id="enqOut"></div>
+    </div>
+  </div>
+</section>
+
+<section class="panel" id="mPanel">
+  <h2>Telephone Agent · Access &amp; Booking <span class="badge" id="accessBadge">LOCKED</span></h2>
+  <div class="right-inner">
+    <div class="box" style="margin-top:0">
+      <h3>4-Letter Email Passcode (10-Minute Session)</h3>
+      <div class="fields">
+        <label>4-Letter Passcode<input id="codeInput" maxlength="4" placeholder="e.g. ABCD"></label>
+        <label>Email (for 4-letter passcode)<input id="authEmail" type="email" placeholder="you@university.edu"></label>
+      </div>
+      <div class="controls" style="padding:10px 0 0">
+        <button class="btn success" id="unlockBtn">Unlock</button>
+        <button class="btn" id="sendCodeBtn">Send 4-Letter Passcode</button>
+      </div>
+      <div class="msg" id="authMsg"></div>
+    </div>
+
+    <div class="box">
+      <h3>Book Appointment on Dr. Venu Gopal's Calendar</h3>
+      <div class="fields">
+        <label>Your Name<input id="name" placeholder="Full name"></label>
+        <label>Your Email<input id="email" type="email" placeholder="you@example.com"></label>
+        <label>Phone / WhatsApp<input id="phone" type="tel" placeholder="+91 ..."></label>
+        <label>University / Organisation<input id="org" placeholder="College or company"></label>
+        <label>Date<input id="date" type="date"></label>
+        <label>Duration
+          <select id="duration">
+            <option value="15">15 min</option>
+            <option value="30" selected>30 min</option>
+            <option value="45">45 min</option>
+          </select>
+        </label>
+        <label>Best Time Window (IST)
+          <select id="window">
+            <option value="Morning">Morning (9:30 AM – 12:00 PM IST)</option>
+            <option value="Afternoon" selected>Afternoon (2:00 PM – 5:00 PM IST)</option>
+            <option value="Evening">Evening (6:00 PM – 8:30 PM IST)</option>
+          </select>
+        </label>
+        <label>Start Time (IST)<input id="time" type="time" value="15:00"></label>
+        <label class="wide">Topic / Notes<textarea id="notes" rows="2" placeholder="What would you like to discuss?"></textarea></label>
+      </div>
+      <div class="slots" id="slotChips"></div>
+      <div class="controls" style="padding:10px 0 0">
+        <button class="btn" id="checkSlotsBtn">Check Free Slots</button>
+        <button class="btn success" id="bookBtn">Confirm Calendar Booking</button>
+      </div>
+      <div class="msg" id="bookMsg"></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>AI Júnior Venu Gopal · Personal Assistant · founder@garrf.in</footer>
+
+<script>
+const API_BASE = 'https://junior.venuannamdas1976.workers.dev';
+const CONTACT_EMAIL = 'founder@garrf.in';
+const RING_MS = 13000;
+
+const clips = {
+  welcome:'assets/00.mp4', 1:'assets/01.mp4', 2:'assets/02.mp4', 3:'assets/03.mp4',
+  4:'assets/04.mp4', 5:'assets/05.mp4', 6:'assets/06.mp4', 7:'assets/07.mp4',
+  8:'assets/08.mp4', verify:'assets/09.mp4'
 };
 
-let ringAudioEl = null;
+const ROLE_FORMS = {
+  1:{ title:'Student Enquiry', org:'College / University', extra:'Course / Year / Branch', desc:'Share your academic or project question for Dr. Venu Gopal.' },
+  2:{ title:'Faculty Enquiry', org:'University / Department', extra:'Designation', desc:'Faculty collaboration, guest lecture, or academic enquiry.' },
+  3:{ title:'Freelancer / Developer Enquiry', org:'Company / Independent', extra:'Skills / Domain', desc:'Technical collaboration or project enquiry.' },
+  5:{ title:'Visitor Enquiry', org:'City / Organisation', extra:'Purpose of Visit', desc:'General visitor message or introduction.' },
+  6:{ title:'Partner / Industry Enquiry', org:'Organisation / Company', extra:'Partnership Area', desc:'Institutional or industry collaboration enquiry.' },
+  7:{ title:'Research & SHM Enquiry', org:'Lab / University', extra:'Research Topic', desc:'Questions on SHM, PZT/EMI, or SingBha EMCD research.' },
+  8:{ title:'Hobbies & Projects Enquiry', org:'Affiliation (Optional)', extra:'Topic (Electronics / Robotics)', desc:'Questions about Arduino, circuits, or personal projects.' }
+};
+
+const LANG_PROMPTS = {
+  'en-IN':'You are in Telephone Agent mode. Enter your email ID to receive a 4-letter passcode for a 10-minute session.',
+  'te-IN':'మీరు టెలిఫోన్ ఏజెంట్ మోడ్‌లో ఉన్నారు. 10 నిమిషాల సెషన్ కోసం 4-అక్షరాల పాస్‌కోడ్ పొందడానికి మీ ఈమెయిల్ నమోదు చేయండి.',
+  'hi-IN':'आप टेलीफोन एजेंट मोड में हैं। 10 मिनट के सत्र के लिए 4-अक्षर का पासकोड पाने के लिए अपना ईमेल दर्ज करें।',
+  'ta-IN':'நீங்கள் தொலைபேசி முகவர் பயன்முறையில் உள்ளீர்கள். 10 நிமிட அமர்விற்கு 4-எழுத்து கடவுச்சொல்லுக்கு உங்கள் மின்னஞ்சலை உள்ளிடவும்.',
+  'kn-IN':'ನೀವು ಟೆಲಿಫೋನ್ ಏಜೆಂಟ್ ಮೋಡ್‌ನಲ್ಲಿದ್ದೀರಿ. 10 ನಿಮಿಷದ ಅವಧಿಗೆ 4-ಅಕ್ಷರದ ಪಾಸ್‌ಕೋಡ್‌ಗಾಗಿ ನಿಮ್ಮ ಇಮೇಲ್ ನಮೂದಿಸಿ.'
+};
+
+const RING_VOICE_LINES = {
+  'en-IN':'Incoming call from AI Júnior Venu Gopal. Please wait, connecting now.',
+  'te-IN':'ఏఐ జూనియర్ వేణు గోపాల్ నుండి కాల్ వస్తోంది. దయచేసి వేచి ఉండండి.',
+  'hi-IN':'एआई जूनियर वेणु गोपाल की कॉल आ रही है। कृपया प्रतीक्षा करें।',
+  'ta-IN':'ஏஐ ஜூனியர் வேணு கோபால் அழைப்பு வருகிறது. தயவுசெய்து காத்திருக்கவும்.',
+  'kn-IN':'ಎಐ ಜೂನಿಯರ್ ವೇಣು ಗೋಪಾಲ್ ಕರೆ ಬರುತ್ತಿದೆ. ದಯವಿಟ್ಟು ನಿರೀಕ್ಷಿಸಿ.'
+};
+
+const $ = id => document.getElementById(id);
+const video = $('avatarVideo');
+let callStarted = false, welcomeDone = false, terminated = false;
+let ringTimer = null, ringCountdown = null, clipTimeout = null;
+let ringAudioEl = null, ringInterval = null;
+let isPlaying = false, selectedOption = null, lockedOption = null, studentFormRecorded = false;
+let unlocked = false, sessionToken = null, secondsLeft = 0, warnedOneMin = false, sessionTimer = null;
+let activeLang = 'en-IN', history = [], recognition = null, savedPasscodeEmail = '';
+
+function pickIndianVoice(lang){
+  if (!('speechSynthesis' in window)) return null;
+  const voices = window.speechSynthesis.getVoices() || [];
+  const prefix = (lang || 'en-IN').toLowerCase();
+  return (
+    voices.find(v => v.lang.toLowerCase() === prefix) ||
+    voices.find(v => v.lang.toLowerCase().includes('in') && v.lang.toLowerCase().startsWith(prefix.slice(0,2))) ||
+    voices.find(v => /india|indian|ravi|prabhat|neerja|heera/i.test(v.name)) ||
+    null
+  );
+}
 
 function speakLoudRing(){
   if (terminated || callStarted) return;
@@ -18,14 +351,13 @@ function speakLoudRing(){
   u.lang = voice ? voice.lang : activeLang;
   if (voice) u.voice = voice;
   u.volume = 1.0;
-  u.rate = 0.86;
-  u.pitch = 0.78;
+  u.rate = 0.85;
+  u.pitch = 0.72;
   window.speechSynthesis.speak(u);
 }
 
 function startRingSound(){
   stopRingSound();
-  // Optional loud MP3 file if you host assets/ring.mp3; otherwise uses loud Indian voice
   ringAudioEl = new Audio('assets/ring.mp3');
   ringAudioEl.volume = 1.0;
   ringAudioEl.loop = true;
@@ -45,3 +377,399 @@ function stopRingSound(){
   }
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
 }
+
+function disableAllButtons(){
+  ['togglePadBtn','moreKey','verifyKey','stopBtn','micBtn','enqSendBtn','phoneMicBtn'].forEach(id => $(id).disabled = true);
+  document.querySelectorAll('.opt-key').forEach(b => b.disabled = true);
+}
+
+function applyKeypadRules(){
+  if (terminated || !welcomeDone){
+    disableAllButtons();
+    return;
+  }
+  $('togglePadBtn').disabled = false;
+  $('stopBtn').disabled = false;
+  $('micBtn').disabled = !unlocked;
+  $('phoneMicBtn').disabled = !unlocked;
+  $('moreKey').disabled = false;
+
+  if (!lockedOption){
+    document.querySelectorAll('.opt-key').forEach(b => b.disabled = false);
+    $('verifyKey').disabled = !studentFormRecorded;
+    $('enqSendBtn').disabled = !studentFormRecorded;
+    return;
+  }
+
+  document.querySelectorAll('.opt-key').forEach(b => {
+    const opt = b.dataset.option;
+    b.disabled = !(opt === '4' || opt === lockedOption);
+  });
+
+  const allowVerify = lockedOption === '1' || studentFormRecorded;
+  $('verifyKey').disabled = !allowVerify;
+  $('enqSendBtn').disabled = !allowVerify;
+}
+
+function hideEnquiryForm(){
+  document.body.classList.remove('form-open', 'has-right');
+}
+
+function speak(text, lang = activeLang){
+  $('statusText').textContent = text;
+  if (document.body.classList.contains('phone-mode')) $('phoneTranscript').textContent = text;
+  if (!('speechSynthesis' in window)) return;
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  const voice = pickIndianVoice(lang);
+  u.lang = voice ? voice.lang : lang;
+  if (voice) u.voice = voice;
+  u.volume = 1.0;
+  u.rate = 0.85;
+  u.pitch = 0.72;
+  window.speechSynthesis.speak(u);
+}
+
+function stopVideo(){
+  clearTimeout(clipTimeout);
+  video.pause(); video.removeAttribute('src'); video.load();
+  isPlaying = false; $('portraitBox').classList.remove('playing');
+}
+
+function playClip(key, onDone, showPadAfter = true){
+  const src = clips[key];
+  if (!src || terminated) return;
+  $('padOverlay').classList.remove('show');
+  stopVideo();
+  $('status').textContent = 'CONNECTED';
+  $('statusText').textContent = `Playing ${key}...`;
+  video.preload = 'auto';
+  video.src = src;
+  video.onplay = () => {
+    clearTimeout(clipTimeout);
+    isPlaying = true; $('portraitBox').classList.add('playing'); $('status').textContent = 'SPEAKING';
+  };
+  const finish = () => {
+    stopVideo();
+    if (terminated) return;
+    $('status').textContent = 'CONNECTED';
+    if (onDone) onDone();
+    if (showPadAfter && !document.body.classList.contains('phone-mode')) $('padOverlay').classList.add('show');
+  };
+  video.onended = finish;
+  video.onerror = () => { clearTimeout(clipTimeout); finish(); };
+  clipTimeout = setTimeout(() => { if (!isPlaying) finish(); }, RING_MS);
+  video.play().catch(() => { clearTimeout(clipTimeout); finish(); });
+}
+
+function showMsg(id, text){ $(id).textContent = text; $(id).classList.add('show'); }
+
+function syncPasscodeEmail(val){
+  const clean = (val || '').trim();
+  if (!clean) return;
+  savedPasscodeEmail = clean;
+  $('phoneEmail').value = clean;
+  $('authEmail').value = clean;
+  if (!$('email').value.trim()) $('email').value = clean;
+}
+
+$('phoneEmail').addEventListener('input', e => syncPasscodeEmail(e.target.value));
+$('authEmail').addEventListener('input', e => syncPasscodeEmail(e.target.value));
+
+function setUnlocked(isUnlocked, token = null, maxSeconds = 600){
+  unlocked = isUnlocked;
+  sessionToken = token;
+  clearInterval(sessionTimer); warnedOneMin = false;
+  const badge = $('accessBadge');
+  $('micBtn').disabled = !isUnlocked || !welcomeDone || terminated;
+  $('phoneMicBtn').disabled = !isUnlocked || terminated;
+  if (!isUnlocked){
+    badge.textContent = 'LOCKED'; badge.classList.remove('ok');
+    $('phoneTimer').textContent = 'LOCKED';
+    return;
+  }
+  badge.classList.add('ok');
+  secondsLeft = maxSeconds;
+  badge.textContent = 'EMAIL · 10 MIN';
+  const tick = () => {
+    const m = String(Math.floor(secondsLeft / 60)).padStart(2,'0');
+    const s = String(secondsLeft % 60).padStart(2,'0');
+    $('phoneTimer').textContent = `${m}:${s}`;
+    if (secondsLeft === 60 && !warnedOneMin){
+      warnedOneMin = true; speak('One minute remaining on your email passcode session.');
+    }
+    if (secondsLeft <= 0){
+      clearInterval(sessionTimer); setUnlocked(false);
+      speak('Your 10-minute session ended. You can still confirm your booking.');
+    }
+    secondsLeft--;
+  };
+  tick();
+  sessionTimer = setInterval(tick, 1000);
+}
+
+function startRingWait(durationMs = RING_MS){
+  clearTimeout(ringTimer); clearInterval(ringCountdown);
+  startRingSound();
+  const endsAt = Date.now() + durationMs;
+  const update = () => {
+    const rem = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+    $('ringSub').textContent = `Ringing (${rem}s)... Tap to pick up`;
+  };
+  update();
+  ringCountdown = setInterval(update, 500);
+  ringTimer = setTimeout(() => { clearInterval(ringCountdown); pickupCall(); }, durationMs);
+}
+
+function pickupCall(){
+  if (callStarted) return;
+  terminated = false;
+  callStarted = true;
+  stopRingSound();
+  clearTimeout(ringTimer); clearInterval(ringCountdown);
+  $('ringOverlay').classList.add('hidden');
+  $('status').textContent = 'CONNECTED';
+  playClip('welcome', () => {
+    welcomeDone = true;
+    applyKeypadRules();
+    $('statusText').textContent = 'Choose 1–8, 9 to send, or M for Telephone Agent.';
+  });
+}
+
+function terminateCall(){
+  terminated = true;
+  callStarted = false;
+  welcomeDone = false;
+  lockedOption = null;
+  studentFormRecorded = false;
+  stopRingSound();
+  clearTimeout(ringTimer); clearInterval(ringCountdown);
+  stopVideo();
+  if (recognition){ try{ recognition.stop(); }catch(_){} }
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  setUnlocked(false);
+  hideEnquiryForm();
+  document.body.classList.remove('phone-mode', 'has-right');
+  $('padOverlay').classList.remove('show');
+  disableAllButtons();
+  $('status').textContent = 'STOPPED';
+  $('statusText').textContent = 'Call stopped. Tap the call screen to call again or reload the page.';
+  $('ringSub').textContent = 'Call stopped. Tap to call again or reload page.';
+  $('ringOverlay').classList.remove('hidden');
+}
+
+function enterPhoneMode(){
+  if (terminated) return;
+  stopVideo();
+  hideEnquiryForm();
+  $('padOverlay').classList.remove('show');
+  $('ringOverlay').classList.add('hidden');
+  document.body.classList.add('phone-mode', 'has-right');
+  if (savedPasscodeEmail){
+    $('phoneEmail').value = savedPasscodeEmail;
+    $('authEmail').value = savedPasscodeEmail;
+  }
+  activeLang = $('phoneLang').value;
+  speak(LANG_PROMPTS[activeLang] || LANG_PROMPTS['en-IN'], activeLang);
+}
+
+function exitPhoneMode(){
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  if (recognition){ try{ recognition.stop(); }catch(_){} }
+  document.body.classList.remove('phone-mode', 'has-right');
+  $('status').textContent = 'CONNECTED';
+  applyKeypadRules();
+  if (!terminated) $('padOverlay').classList.add('show');
+}
+
+$('ringOverlay').onclick = pickupCall;
+$('togglePadBtn').onclick = () => { if (!isPlaying && !terminated) $('padOverlay').classList.toggle('show'); };
+$('hidePadBtn').onclick = () => $('padOverlay').classList.remove('show');
+$('closeEnqBtn').onclick = hideEnquiryForm;
+$('moreKey').onclick = enterPhoneMode;
+$('exitPhoneBtn').onclick = exitPhoneMode;
+$('stopBtn').onclick = terminateCall;
+$('hangupPhoneBtn').onclick = terminateCall;
+
+$('phoneLang').onchange = () => {
+  activeLang = $('phoneLang').value;
+  speak(LANG_PROMPTS[activeLang] || LANG_PROMPTS['en-IN'], activeLang);
+};
+
+document.querySelectorAll('.opt-key').forEach(btn => {
+  btn.onclick = () => {
+    if (terminated || !welcomeDone || isPlaying) return;
+    const opt = btn.dataset.option;
+    selectedOption = opt;
+    document.querySelectorAll('.opt-key').forEach(b => b.classList.toggle('selected', b === btn));
+
+    if (opt === '4'){
+      hideEnquiryForm();
+      playClip('4', null, false);
+      return;
+    }
+
+    lockedOption = opt;
+    if (opt === '1') studentFormRecorded = true;
+
+    const cfg = ROLE_FORMS[opt];
+    if (cfg){
+      $('enqHeading').textContent = cfg.title;
+      $('enqTitle').textContent = cfg.title + (opt === '1' ? ' · Form Recorded' : '');
+      $('enqDesc').textContent = cfg.desc;
+      $('enqOrgLabel').childNodes[0].textContent = cfg.org;
+      $('enqExtraLabel').childNodes[0].textContent = cfg.extra;
+      document.body.classList.add('form-open', 'has-right');
+    }
+
+    applyKeypadRules();
+    playClip(opt, null, false);
+  };
+});
+
+function sendEnquiry(){
+  const opt = ROLE_FORMS[selectedOption]?.title || 'General Enquiry';
+  const summary = [
+    `Category: ${opt}`,
+    `Student Form Recorded: ${studentFormRecorded ? 'Yes' : 'No'}`,
+    `Name: ${$('enqName').value.trim() || '-'}`,
+    `Email: ${$('enqEmail').value.trim() || '-'}`,
+    `Organisation: ${$('enqOrg').value.trim() || '-'}`,
+    `Details: ${$('enqExtra').value.trim() || '-'}`,
+    `Message: ${$('enqMsg').value.trim() || '-'}`
+  ].join('\n');
+  showMsg('enqOut', summary);
+  window.location.href = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(opt)}&body=${encodeURIComponent(summary)}`;
+}
+$('enqSendBtn').onclick = sendEnquiry;
+$('verifyKey').onclick = () => playClip('verify', sendEnquiry, false);
+
+async function requestPasscode(email){
+  const target = (email || savedPasscodeEmail || '').trim();
+  if (!target.includes('@')){
+    const msg = 'Enter a valid email ID first.';
+    showMsg('authMsg', msg);
+    $('phoneTranscript').textContent = msg;
+    return;
+  }
+  syncPasscodeEmail(target);
+  const res = await fetch(`${API_BASE}/api/request-passcode`, {
+    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ email: target })
+  }).then(r => r.json()).catch(() => ({ ok:false, error:'Network error' }));
+  const msg = res.ok
+    ? `4-letter passcode sent to ${target}. Check Inbox & Spam, wait a few minutes, press M, and enter it.`
+    : `Could not send passcode: ${res.error || 'Worker error'}`;
+  showMsg('authMsg', msg);
+  $('phoneTranscript').textContent = msg;
+}
+
+async function verifyCode(rawCode){
+  const code = (rawCode || '').trim().toUpperCase();
+  if (!/^[A-Z]{4}$/.test(code)){
+    const msg = 'Enter a 4-letter email passcode.';
+    showMsg('authMsg', msg);
+    $('phoneTranscript').textContent = msg;
+    return;
+  }
+  const res = await fetch(`${API_BASE}/api/verify-code`, {
+    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ code })
+  }).then(r => r.json()).catch(() => ({ ok:false, error:'Network error' }));
+  if (!res.ok){
+    const msg = res.error || 'Invalid or expired code.';
+    showMsg('authMsg', msg);
+    $('phoneTranscript').textContent = msg;
+    return;
+  }
+  if (res.email) syncPasscodeEmail(res.email);
+  setUnlocked(true, res.token, res.maxSeconds || 600);
+  const msg = 'Email passcode verified (10-minute session).';
+  showMsg('authMsg', msg);
+  speak('Unlocked. You can talk now or book a time on Dr. Venu Gopal’s calendar.');
+}
+$('sendCodeBtn').onclick = () => requestPasscode($('authEmail').value || $('phoneEmail').value);
+$('phoneSendCodeBtn').onclick = () => requestPasscode($('phoneEmail').value || $('authEmail').value);
+$('unlockBtn').onclick = () => verifyCode($('codeInput').value);
+$('phoneUnlockBtn').onclick = () => verifyCode($('phoneCode').value);
+
+async function startMic(){
+  if (!unlocked || terminated) return speak('Please unlock with a 4-letter passcode first.');
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return speak('Browser speech input is not supported here.');
+  recognition = new SR();
+  recognition.lang = activeLang;
+  recognition.onstart = () => { $('status').textContent = 'LISTENING'; };
+  recognition.onresult = async e => {
+    const text = e.results[0][0].transcript;
+    history.push({ role:'user', content:text });
+    $('phoneTranscript').textContent = 'You: ' + text;
+    const res = await fetch(`${API_BASE}/api/chat`, {
+      method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':`Bearer ${sessionToken || ''}`},
+      body:JSON.stringify({ transcript:text, lang:activeLang, history:history.slice(-8) })
+    }).then(r => r.json()).catch(() => ({}));
+    const reply = res.replyText || 'Please try again.';
+    history.push({ role:'assistant', content:reply });
+    speak(reply);
+  };
+  recognition.start();
+}
+$('micBtn').onclick = $('phoneMicBtn').onclick = startMic;
+
+$('checkSlotsBtn').onclick = async () => {
+  const date = $('date').value;
+  if (!date) return showMsg('bookMsg', 'Pick a date first.');
+  const all = ['09:30','10:30','11:30','14:00','15:00','16:00','18:30','19:30'];
+  let busy = [];
+  if (sessionToken){
+    const res = await fetch(`${API_BASE}/api/calendar/free-slots`, {
+      method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':`Bearer ${sessionToken}`},
+      body:JSON.stringify({ date })
+    }).then(r => r.json()).catch(() => ({}));
+    busy = res.busy || [];
+  }
+  const free = all.filter(t => !busy.some(b => t >= b.start && t < b.end));
+  $('slotChips').innerHTML = '';
+  free.forEach(t => {
+    const chip = document.createElement('button');
+    chip.type = 'button'; chip.className = 'slot-chip'; chip.textContent = t + ' IST';
+    chip.onclick = () => {
+      $('time').value = t;
+      document.querySelectorAll('.slot-chip').forEach(c => c.classList.toggle('active', c === chip));
+    };
+    $('slotChips').appendChild(chip);
+  });
+  showMsg('bookMsg', `Free slots on ${date}: ${free.join(', ') || 'None'}`);
+};
+
+$('bookBtn').onclick = async () => {
+  const payload = {
+    name:$('name').value.trim(), email:$('email').value.trim(), phone:$('phone').value.trim(),
+    org:$('org').value.trim(), date:$('date').value, time:$('time').value || '15:00',
+    durationMins:Number($('duration').value || 30),
+    note:`[${$('window').value} IST] ${$('notes').value.trim()}`
+  };
+  if (!payload.name || !payload.email || !payload.date) return showMsg('bookMsg', 'Enter name, email, and date.');
+  if (sessionToken){
+    const res = await fetch(`${API_BASE}/api/calendar/book`, {
+      method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':`Bearer ${sessionToken}`},
+      body:JSON.stringify(payload)
+    }).then(r => r.json()).catch(() => ({ ok:false, error:'Network error' }));
+    if (res.ok){
+      showMsg('bookMsg', `Booked on Google Calendar (${payload.date} ${payload.time} IST) and emailed ${CONTACT_EMAIL}.`);
+      return speak(`Appointment booked for ${payload.date} at ${payload.time} IST.`);
+    }
+    return showMsg('bookMsg', `Booking failed: ${res.error || 'Check code or Worker logs.'}`);
+  }
+  window.location.href = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent('Appointment Request')}&body=${encodeURIComponent(JSON.stringify(payload, null, 2))}`;
+};
+
+window.addEventListener('DOMContentLoaded', () => {
+  if ('speechSynthesis' in window) window.speechSynthesis.getVoices();
+  disableAllButtons();
+  startRingWait(RING_MS);
+});
+</script>
+</body>
+</html>
