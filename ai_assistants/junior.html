@@ -17,7 +17,6 @@ header p{margin:3px 0 0;color:#d7e8ef;font-size:13px}
 .tag{border:1px solid #7da6b7;border-radius:99px;padding:6px 12px;font-size:12px}
 
 main{max-width:1180px;margin:22px auto;padding:0 16px;display:grid;grid-template-columns:minmax(320px,1.05fr) minmax(280px,0.95fr);gap:18px;align-items:start}
-/* Single-column until a form (1-3, 5-8) or M is triggered */
 body:not(.has-right):not(.phone-mode) main{grid-template-columns:minmax(320px,620px);justify-content:center}
 
 .panel{background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 8px 26px #17394d0b;overflow:hidden}
@@ -87,13 +86,11 @@ input,textarea,select{width:100%;border:1px solid #cbd8df;border-radius:8px;padd
 .slot-chip{border:1px solid #cbd8df;background:#fff;color:var(--navy);border-radius:8px;padding:6px 10px;font-size:12px;font-weight:650;cursor:pointer}
 .slot-chip.active{background:var(--blue);color:#fff;border-color:var(--blue)}
 
-/* Hidden until explicitly pressed */
 #enquiryPanel,#mPanel{display:none}
 body.form-open #enquiryPanel{display:block}
 body.phone-mode #enquiryPanel{display:none}
 body.phone-mode #mPanel{display:block}
 
-/* M -> Full-screen Telephone Agent over 1.gif + separate M booking panel */
 body.phone-mode header,
 body.phone-mode footer,
 body.phone-mode .controls,
@@ -210,7 +207,6 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 16px 24p
   </div>
 </section>
 
-<!-- OPENED ONLY WHEN 1, 2, 3, 5, 6, 7, or 8 IS PRESSED (NOT 4) -->
 <section class="panel" id="enquiryPanel">
   <h2 id="enqHeading">Enquiry Form</h2>
   <div class="right-inner">
@@ -225,7 +221,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 16px 24p
         <label class="wide">Message / Enquiry<textarea id="enqMsg" rows="4" placeholder="Write your question or enquiry here..."></textarea></label>
       </div>
       <div class="controls" style="padding:12px 0 0">
-        <button class="btn primary" id="enqSendBtn">9 · Verify &amp; Send Email</button>
+        <button class="btn primary" id="enqSendBtn" disabled>9 · Verify &amp; Send Email</button>
         <button class="btn" id="closeEnqBtn" type="button">Close</button>
       </div>
       <div class="msg" id="enqOut"></div>
@@ -233,7 +229,6 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 16px 24p
   </div>
 </section>
 
-<!-- M-MODE ONLY RIGHT PANEL: Access + Calendar Booking -->
 <section class="panel" id="mPanel">
   <h2>Telephone Agent · Access &amp; Booking <span class="badge" id="accessBadge">LOCKED</span></h2>
   <div class="right-inner">
@@ -289,7 +284,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 16px 24p
 <footer>AI Júnior Venu Gopal · Personal Assistant · founder@garrf.in</footer>
 
 <script>
-const API_BASE = ''; // Set to your Cloudflare Worker URL
+const API_BASE = '';
 const CONTACT_EMAIL = 'founder@garrf.in';
 const RING_MS = 13000;
 
@@ -299,7 +294,6 @@ const clips = {
   8:'assets/08.mp4', verify:'assets/09.mp4'
 };
 
-// No form for 4 (About Me)
 const ROLE_FORMS = {
   1:{ title:'1 · Student Enquiry', org:'College / University', extra:'Course / Year / Branch', desc:'Share your academic or project question for Dr. Venu Gopal.' },
   2:{ title:'2 · Faculty Enquiry', org:'University / Department', extra:'Designation', desc:'Faculty collaboration, guest lecture, or academic enquiry.' },
@@ -320,10 +314,44 @@ const LANG_PROMPTS = {
 
 const $ = id => document.getElementById(id);
 const video = $('avatarVideo');
-let callStarted = false, ringTimer = null, ringCountdown = null, clipTimeout = null;
-let isPlaying = false, selectedOption = null, unlocked = false;
-let sessionToken = null, secondsLeft = 0, warnedOneMin = false, sessionTimer = null;
+let callStarted = false, welcomeDone = false, ringTimer = null, ringCountdown = null, clipTimeout = null;
+let isPlaying = false, selectedOption = null, lockedOption = null, studentFormRecorded = false;
+let unlocked = false, sessionToken = null, secondsLeft = 0, warnedOneMin = false, sessionTimer = null;
 let activeLang = 'en-IN', history = [], recognition = null, savedPasscodeEmail = '';
+
+function disableAllButtons(){
+  ['togglePadBtn','moreKey','verifyKey','stopBtn','micBtn','enqSendBtn'].forEach(id => $(id).disabled = true);
+  document.querySelectorAll('.opt-key').forEach(b => b.disabled = true);
+}
+
+function applyKeypadRules(){
+  if (!welcomeDone){
+    disableAllButtons();
+    return;
+  }
+  $('togglePadBtn').disabled = false;
+  $('stopBtn').disabled = false;
+  $('micBtn').disabled = !unlocked;
+  $('moreKey').disabled = false;
+
+  if (!lockedOption){
+    document.querySelectorAll('.opt-key').forEach(b => b.disabled = false);
+    $('verifyKey').disabled = !studentFormRecorded;
+    $('enqSendBtn').disabled = !studentFormRecorded;
+    return;
+  }
+
+  // Once any button (1-8) is pressed, disable all others except 4 and M
+  document.querySelectorAll('.opt-key').forEach(b => {
+    const opt = b.dataset.option;
+    b.disabled = !(opt === '4' || opt === lockedOption);
+  });
+
+  // Student (1): form recorded -> keep 9 and M active
+  const allowVerify = lockedOption === '1' || studentFormRecorded;
+  $('verifyKey').disabled = !allowVerify;
+  $('enqSendBtn').disabled = !allowVerify;
+}
 
 function hideEnquiryForm(){
   document.body.classList.remove('form-open', 'has-right');
@@ -369,11 +397,6 @@ function playClip(key, onDone, showPadAfter = true){
   video.play().catch(() => { clearTimeout(clipTimeout); finish(); });
 }
 
-function setBaseControls(on){
-  ['togglePadBtn','moreKey','stopBtn','verifyKey'].forEach(id => $(id).disabled = !on);
-  document.querySelectorAll('.opt-key').forEach(b => b.disabled = !on);
-}
-
 function showMsg(id, text){ $(id).textContent = text; $(id).classList.add('show'); }
 
 function syncPasscodeEmail(val){
@@ -393,7 +416,7 @@ function setUnlocked(isUnlocked, mode = null, token = null, maxSeconds = null){
   sessionToken = token;
   clearInterval(sessionTimer); warnedOneMin = false;
   const badge = $('accessBadge');
-  $('micBtn').disabled = !isUnlocked;
+  $('micBtn').disabled = !isUnlocked || !welcomeDone;
   $('phoneMicBtn').disabled = !isUnlocked;
   if (!isUnlocked){
     badge.textContent = 'LOCKED'; badge.classList.remove('ok');
@@ -443,7 +466,8 @@ function pickupCall(){
   $('ringOverlay').classList.add('hidden');
   $('status').textContent = 'CONNECTED';
   playClip('welcome', () => {
-    setBaseControls(true);
+    welcomeDone = true;
+    applyKeypadRules();
     $('statusText').textContent = 'Choose 1–8, 9 to send, or M for Telephone Agent.';
   });
 }
@@ -467,6 +491,7 @@ function exitPhoneMode(){
   if (recognition){ try{ recognition.stop(); }catch(_){} }
   document.body.classList.remove('phone-mode', 'has-right');
   $('status').textContent = 'CONNECTED';
+  applyKeypadRules();
   $('padOverlay').classList.add('show');
 }
 
@@ -487,6 +512,10 @@ $('stopBtn').onclick = () => {
 $('hangupPhoneBtn').onclick = () => {
   setUnlocked(false);
   exitPhoneMode();
+  welcomeDone = false;
+  lockedOption = null;
+  studentFormRecorded = false;
+  disableAllButtons();
   $('status').textContent = 'RINGING';
   $('statusText').textContent = 'Call ended. Reconnecting in 13s...';
   $('ringOverlay').classList.remove('hidden');
@@ -501,27 +530,34 @@ $('phoneLang').onchange = () => {
 
 document.querySelectorAll('.opt-key').forEach(btn => {
   btn.onclick = () => {
-    if (isPlaying) return;
-    selectedOption = btn.dataset.option;
+    if (!welcomeDone || isPlaying) return;
+    const opt = btn.dataset.option;
+    selectedOption = opt;
     document.querySelectorAll('.opt-key').forEach(b => b.classList.toggle('selected', b === btn));
 
-    // Option 4 (About Me) plays video only — no form
-    if (selectedOption === '4'){
+    // Option 4 (About Me) plays video only — no form; does not lock out other options
+    if (opt === '4'){
       hideEnquiryForm();
       playClip('4', null, false);
       return;
     }
 
-    const cfg = ROLE_FORMS[selectedOption];
+    // Lock all other options except 4 and M once a button is pressed
+    lockedOption = opt;
+    if (opt === '1') studentFormRecorded = true;
+
+    const cfg = ROLE_FORMS[opt];
     if (cfg){
       $('enqHeading').textContent = cfg.title;
-      $('enqTitle').textContent = cfg.title;
+      $('enqTitle').textContent = cfg.title + (opt === '1' ? ' · Form Recorded (9 & M Active)' : '');
       $('enqDesc').textContent = cfg.desc;
       $('enqOrgLabel').childNodes[0].textContent = cfg.org;
       $('enqExtraLabel').childNodes[0].textContent = cfg.extra;
       document.body.classList.add('form-open', 'has-right');
     }
-    playClip(selectedOption, null, false);
+
+    applyKeypadRules();
+    playClip(opt, null, false);
   };
 });
 
@@ -529,6 +565,7 @@ function sendEnquiry(){
   const opt = ROLE_FORMS[selectedOption]?.title || 'General Enquiry';
   const summary = [
     `Category: ${opt}`,
+    `Student Form Recorded: ${studentFormRecorded ? 'Yes' : 'No'}`,
     `Name: ${$('enqName').value.trim() || '-'}`,
     `Email: ${$('enqEmail').value.trim() || '-'}`,
     `Organisation: ${$('enqOrg').value.trim() || '-'}`,
@@ -678,6 +715,7 @@ $('bookBtn').onclick = async () => {
 };
 
 window.addEventListener('DOMContentLoaded', () => {
+  disableAllButtons();
   startRingWait(RING_MS);
 });
 </script>
