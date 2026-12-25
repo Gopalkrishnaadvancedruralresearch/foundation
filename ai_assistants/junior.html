@@ -17,6 +17,9 @@ header p{margin:3px 0 0;color:#d7e8ef;font-size:13px}
 .tag{border:1px solid #7da6b7;border-radius:99px;padding:6px 12px;font-size:12px}
 
 main{max-width:1180px;margin:22px auto;padding:0 16px;display:grid;grid-template-columns:minmax(320px,1.05fr) minmax(280px,0.95fr);gap:18px;align-items:start}
+/* Single-column until a form (1-3, 5-8) or M is triggered */
+body:not(.has-right):not(.phone-mode) main{grid-template-columns:minmax(320px,620px);justify-content:center}
+
 .panel{background:#fff;border:1px solid var(--line);border-radius:18px;box-shadow:0 8px 26px #17394d0b;overflow:hidden}
 .panel h2{font-size:18px;margin:0;padding:16px 18px;border-bottom:1px solid var(--line);color:var(--navy);display:flex;align-items:center;justify-content:space-between;gap:8px}
 
@@ -84,8 +87,9 @@ input,textarea,select{width:100%;border:1px solid #cbd8df;border-radius:8px;padd
 .slot-chip{border:1px solid #cbd8df;background:#fff;color:var(--navy);border-radius:8px;padding:6px 10px;font-size:12px;font-weight:650;cursor:pointer}
 .slot-chip.active{background:var(--blue);color:#fff;border-color:var(--blue)}
 
-/* Default IVR mode hides all M panels */
-#mPanel{display:none}
+/* Hidden until explicitly pressed */
+#enquiryPanel,#mPanel{display:none}
+body.form-open #enquiryPanel{display:block}
 body.phone-mode #enquiryPanel{display:none}
 body.phone-mode #mPanel{display:block}
 
@@ -123,7 +127,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 16px 24p
 <header>
   <div>
     <h1>AI Júnior Venu Gopal</h1>
-    <p>Personal voice avatar · 1–8 Enquiry Forms · Press M for Telephone Agent</p>
+    <p>Personal voice avatar · Forms open only on press · M for Telephone Agent</p>
   </div>
   <span class="tag">Dr. Venu Gopal Personal Assistant</span>
 </header>
@@ -141,7 +145,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 16px 24p
 
       <div class="pad-overlay" id="padOverlay">
         <div class="pad-top">
-          <span>Choose 1–8 for enquiry, 9 to send, or M for More</span>
+          <span>Choose 1–8, 9 to send, or M for More</span>
           <button class="mini-btn" id="hidePadBtn">Hide</button>
         </div>
         <div class="keypad">
@@ -206,22 +210,23 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 16px 24p
   </div>
 </section>
 
-<!-- DEFAULT RIGHT PANEL: 1–8 Role Enquiry Forms ONLY -->
+<!-- OPENED ONLY WHEN 1, 2, 3, 5, 6, 7, or 8 IS PRESSED (NOT 4) -->
 <section class="panel" id="enquiryPanel">
-  <h2 id="enqHeading">Enquiry Form · Select 1–8 on Keypad</h2>
+  <h2 id="enqHeading">Enquiry Form</h2>
   <div class="right-inner">
-    <p class="help" id="enqDesc">Choose an option from the keypad (1–8) to load the matching enquiry form, then press <strong>9</strong> to verify and send. Press <strong>M</strong> only if you want the live Telephone Agent.</p>
+    <p class="help" id="enqDesc"></p>
     <div class="box">
-      <h3 id="enqTitle">Waiting for selection (1–8)</h3>
+      <h3 id="enqTitle"></h3>
       <div class="fields">
         <label>Your Name<input id="enqName" placeholder="Full name"></label>
         <label>Your Email<input id="enqEmail" type="email" placeholder="you@example.com"></label>
         <label id="enqOrgLabel">Institution / Organisation<input id="enqOrg" placeholder="College, university, or company"></label>
-        <label id="enqExtraLabel">Course / Department / Role<input id="enqExtra" placeholder="e.g. B.Tech Civil, Faculty, Partner"></label>
+        <label id="enqExtraLabel">Course / Department / Role<input id="enqExtra" placeholder="Details"></label>
         <label class="wide">Message / Enquiry<textarea id="enqMsg" rows="4" placeholder="Write your question or enquiry here..."></textarea></label>
       </div>
       <div class="controls" style="padding:12px 0 0">
-        <button class="btn primary" id="enqSendBtn" disabled>9 · Verify &amp; Send Email</button>
+        <button class="btn primary" id="enqSendBtn">9 · Verify &amp; Send Email</button>
+        <button class="btn" id="closeEnqBtn" type="button">Close</button>
       </div>
       <div class="msg" id="enqOut"></div>
     </div>
@@ -294,11 +299,11 @@ const clips = {
   8:'assets/08.mp4', verify:'assets/09.mp4'
 };
 
+// No form for 4 (About Me)
 const ROLE_FORMS = {
   1:{ title:'1 · Student Enquiry', org:'College / University', extra:'Course / Year / Branch', desc:'Share your academic or project question for Dr. Venu Gopal.' },
   2:{ title:'2 · Faculty Enquiry', org:'University / Department', extra:'Designation', desc:'Faculty collaboration, guest lecture, or academic enquiry.' },
   3:{ title:'3 · Freelancer / Developer Enquiry', org:'Company / Independent', extra:'Skills / Domain', desc:'Technical collaboration or project enquiry.' },
-  4:{ title:'4 · About Dr. Venu Gopal', org:'Your Organisation', extra:'Your Role', desc:'Ask about Dr. Venu Gopal’s background, education, or career.' },
   5:{ title:'5 · Visitor Enquiry', org:'City / Organisation', extra:'Purpose of Visit', desc:'General visitor message or introduction.' },
   6:{ title:'6 · Partner / Industry Enquiry', org:'Organisation / Company', extra:'Partnership Area', desc:'Institutional or industry collaboration enquiry.' },
   7:{ title:'7 · Research & SHM Enquiry', org:'Lab / University', extra:'Research Topic', desc:'Questions on SHM, PZT/EMI, or SingBha EMCD research.' },
@@ -319,6 +324,10 @@ let callStarted = false, ringTimer = null, ringCountdown = null, clipTimeout = n
 let isPlaying = false, selectedOption = null, unlocked = false;
 let sessionToken = null, secondsLeft = 0, warnedOneMin = false, sessionTimer = null;
 let activeLang = 'en-IN', history = [], recognition = null, savedPasscodeEmail = '';
+
+function hideEnquiryForm(){
+  document.body.classList.remove('form-open', 'has-right');
+}
 
 function speak(text, lang = activeLang){
   $('statusText').textContent = text;
@@ -361,7 +370,7 @@ function playClip(key, onDone, showPadAfter = true){
 }
 
 function setBaseControls(on){
-  ['togglePadBtn','moreKey','stopBtn','verifyKey','enqSendBtn'].forEach(id => $(id).disabled = !on);
+  ['togglePadBtn','moreKey','stopBtn','verifyKey'].forEach(id => $(id).disabled = !on);
   document.querySelectorAll('.opt-key').forEach(b => b.disabled = !on);
 }
 
@@ -435,15 +444,16 @@ function pickupCall(){
   $('status').textContent = 'CONNECTED';
   playClip('welcome', () => {
     setBaseControls(true);
-    $('statusText').textContent = 'Choose 1–8 for enquiry, 9 to send, or M for Telephone Agent.';
+    $('statusText').textContent = 'Choose 1–8, 9 to send, or M for Telephone Agent.';
   });
 }
 
 function enterPhoneMode(){
   stopVideo();
+  hideEnquiryForm();
   $('padOverlay').classList.remove('show');
   $('ringOverlay').classList.add('hidden');
-  document.body.classList.add('phone-mode');
+  document.body.classList.add('phone-mode', 'has-right');
   if (savedPasscodeEmail){
     $('phoneEmail').value = savedPasscodeEmail;
     $('authEmail').value = savedPasscodeEmail;
@@ -455,7 +465,7 @@ function enterPhoneMode(){
 function exitPhoneMode(){
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
   if (recognition){ try{ recognition.stop(); }catch(_){} }
-  document.body.classList.remove('phone-mode');
+  document.body.classList.remove('phone-mode', 'has-right');
   $('status').textContent = 'CONNECTED';
   $('padOverlay').classList.add('show');
 }
@@ -463,6 +473,7 @@ function exitPhoneMode(){
 $('ringOverlay').onclick = pickupCall;
 $('togglePadBtn').onclick = () => { if (!isPlaying) $('padOverlay').classList.toggle('show'); };
 $('hidePadBtn').onclick = () => $('padOverlay').classList.remove('show');
+$('closeEnqBtn').onclick = hideEnquiryForm;
 $('moreKey').onclick = enterPhoneMode;
 $('exitPhoneBtn').onclick = exitPhoneMode;
 $('stopBtn').onclick = () => {
@@ -492,13 +503,24 @@ document.querySelectorAll('.opt-key').forEach(btn => {
   btn.onclick = () => {
     if (isPlaying) return;
     selectedOption = btn.dataset.option;
-    const cfg = ROLE_FORMS[selectedOption];
     document.querySelectorAll('.opt-key').forEach(b => b.classList.toggle('selected', b === btn));
-    $('enqHeading').textContent = cfg.title;
-    $('enqTitle').textContent = cfg.title;
-    $('enqDesc').textContent = cfg.desc;
-    $('enqOrgLabel').childNodes[0].textContent = cfg.org;
-    $('enqExtraLabel').childNodes[0].textContent = cfg.extra;
+
+    // Option 4 (About Me) plays video only — no form
+    if (selectedOption === '4'){
+      hideEnquiryForm();
+      playClip('4', null, false);
+      return;
+    }
+
+    const cfg = ROLE_FORMS[selectedOption];
+    if (cfg){
+      $('enqHeading').textContent = cfg.title;
+      $('enqTitle').textContent = cfg.title;
+      $('enqDesc').textContent = cfg.desc;
+      $('enqOrgLabel').childNodes[0].textContent = cfg.org;
+      $('enqExtraLabel').childNodes[0].textContent = cfg.extra;
+      document.body.classList.add('form-open', 'has-right');
+    }
     playClip(selectedOption, null, false);
   };
 });
