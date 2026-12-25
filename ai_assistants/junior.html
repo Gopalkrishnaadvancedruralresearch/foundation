@@ -62,8 +62,8 @@ main{max-width:1180px;margin:22px auto;padding:0 16px;display:grid;grid-template
 .ring-overlay.hidden{opacity:0;pointer-events:none}
 .status{position:absolute;left:12px;bottom:12px;z-index:6;background:#102e45e8;color:#fff;border-radius:99px;padding:6px 11px;font-size:12px}
 
-.controls{display:flex;gap:8px;flex-wrap:wrap;padding:0 18px 14px}
-.btn{border:0;border-radius:10px;padding:10px 13px;font-weight:650;cursor:pointer;background:#e9f1f4;color:var(--navy)}
+.controls{display:flex;gap:10px;flex-wrap:wrap;padding:0 18px 14px}
+.btn{border:0;border-radius:10px;padding:10px 15px;font-weight:650;cursor:pointer;background:#e9f1f4;color:var(--navy)}
 .btn.primary{background:var(--blue);color:#fff}.btn.success{background:var(--green);color:#fff}
 .btn.danger{background:#fee2e2;color:var(--red)}.btn:disabled{opacity:.4;cursor:not-allowed}
 
@@ -137,7 +137,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 16px 24p
   <div class="avatar-wrap">
     <div class="portrait-box" id="portraitBox">
       <img id="faceIdle" src="assets/1.gif" alt="AI Júnior Venu Gopal standby">
-      <video id="avatarVideo" playsinline preload="metadata"></video>
+      <video id="avatarVideo" playsinline preload="none"></video>
 
       <div class="pad-overlay" id="padOverlay">
         <div class="pad-top">
@@ -186,7 +186,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 16px 24p
       <div class="ring-overlay" id="ringOverlay">
         <div style="font-size:40px">📞</div>
         <strong>Connecting to AI Júnior...</strong>
-        <small id="ringSub">Loading MP4 &amp; connecting (13s)... Tap to pick up</small>
+        <small id="ringSub">Connecting call (13s)... Tap to pick up</small>
       </div>
       <span class="status" id="status">RINGING</span>
     </div>
@@ -194,9 +194,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 16px 24p
 
   <div class="controls">
     <button class="btn primary" id="micBtn" disabled>🎙 Talk</button>
-    <button class="btn" id="speakBtn" disabled>🔊 Welcome</button>
-    <button class="btn" id="moreBtn" disabled>M · Telephone</button>
-    <button class="btn" id="stopBtn" disabled>■ Stop</button>
+    <button class="btn danger" id="stopBtn" disabled>■ Stop</button>
   </div>
   <div class="status-bar">
     <small>Call status</small>
@@ -314,7 +312,7 @@ const LANG_PROMPTS = {
 const $ = id => document.getElementById(id);
 const video = $('avatarVideo');
 let callStarted = false, ringTimer = null, ringCountdown = null, clipTimeout = null;
-let isPlaying = false, selectedOption = null;
+let isPlaying = false, selectedOption = null, unlocked = false;
 let sessionToken = null, secondsLeft = 0, warnedOneMin = false, sessionTimer = null;
 let activeLang = 'en-IN', history = [], recognition = null;
 
@@ -339,9 +337,10 @@ function playClip(key, onDone, showPadAfter = true){
   if (!src) return;
   $('padOverlay').classList.remove('show');
   stopVideo();
-  $('status').textContent = 'LOADING MP4';
+  $('status').textContent = 'CONNECTED';
+  $('statusText').textContent = `Playing ${key}...`;
+  video.preload = 'auto';
   video.src = src;
-  video.onwaiting = () => { $('status').textContent = 'BUFFERING'; };
   video.onplay = () => {
     clearTimeout(clipTimeout);
     isPlaying = true; $('portraitBox').classList.add('playing'); $('status').textContent = 'SPEAKING';
@@ -354,23 +353,24 @@ function playClip(key, onDone, showPadAfter = true){
   video.onended = finish;
   video.onerror = () => { clearTimeout(clipTimeout); finish(); };
   clipTimeout = setTimeout(() => { if (!isPlaying) finish(); }, RING_MS);
-  video.play().catch(() => { clearTimeout(clipTimeout); if (onDone) onDone(); });
+  video.play().catch(() => { clearTimeout(clipTimeout); finish(); });
 }
 
 function setBaseControls(on){
-  ['togglePadBtn','speakBtn','moreBtn','moreKey','stopBtn','verifyKey','enqSendBtn'].forEach(id => $(id).disabled = !on);
+  ['togglePadBtn','moreKey','stopBtn','verifyKey','enqSendBtn'].forEach(id => $(id).disabled = !on);
   document.querySelectorAll('.opt-key').forEach(b => b.disabled = !on);
 }
 
 function showMsg(id, text){ $(id).textContent = text; $(id).classList.add('show'); }
 
-function setUnlocked(unlocked, mode = null, token = null, maxSeconds = null){
+function setUnlocked(isUnlocked, mode = null, token = null, maxSeconds = null){
+  unlocked = isUnlocked;
   sessionToken = token;
   clearInterval(sessionTimer); warnedOneMin = false;
   const badge = $('accessBadge');
-  $('micBtn').disabled = !unlocked;
-  $('phoneMicBtn').disabled = !unlocked;
-  if (!unlocked){
+  $('micBtn').disabled = !isUnlocked;
+  $('phoneMicBtn').disabled = !isUnlocked;
+  if (!isUnlocked){
     badge.textContent = 'LOCKED'; badge.classList.remove('ok');
     $('phoneTimer').textContent = 'LOCKED';
     return;
@@ -404,7 +404,7 @@ function startRingWait(durationMs = RING_MS){
   const endsAt = Date.now() + durationMs;
   const update = () => {
     const rem = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
-    $('ringSub').textContent = `Loading MP4 & connecting (${rem}s)... Tap to pick up`;
+    $('ringSub').textContent = `Connecting call (${rem}s)... Tap to pick up`;
   };
   update();
   ringCountdown = setInterval(update, 500);
@@ -443,10 +443,15 @@ function exitPhoneMode(){
 $('ringOverlay').onclick = pickupCall;
 $('togglePadBtn').onclick = () => { if (!isPlaying) $('padOverlay').classList.toggle('show'); };
 $('hidePadBtn').onclick = () => $('padOverlay').classList.remove('show');
-$('speakBtn').onclick = () => playClip('welcome');
-$('moreBtn').onclick = $('moreKey').onclick = enterPhoneMode;
+$('moreKey').onclick = enterPhoneMode;
 $('exitPhoneBtn').onclick = exitPhoneMode;
-$('stopBtn').onclick = () => { stopVideo(); if ('speechSynthesis' in window) window.speechSynthesis.cancel(); $('padOverlay').classList.add('show'); };
+$('stopBtn').onclick = () => {
+  stopVideo();
+  if (recognition){ try{ recognition.stop(); }catch(_){} }
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  $('status').textContent = 'CONNECTED';
+  if (!document.body.classList.contains('phone-mode')) $('padOverlay').classList.add('show');
+};
 
 $('hangupPhoneBtn').onclick = () => {
   setUnlocked(false);
@@ -528,7 +533,7 @@ $('unlockBtn').onclick = () => verifyCode($('codeInput').value);
 $('phoneUnlockBtn').onclick = () => verifyCode($('phoneCode').value);
 
 async function startMic(){
-  if (!sessionToken) return speak('Please unlock with a 4-letter code first.');
+  if (!unlocked) return speak('Please unlock with a 4-letter code first.');
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) return speak('Browser speech input is not supported here.');
   recognition = new SR();
@@ -545,7 +550,7 @@ async function startMic(){
     }
     const res = await fetch(`${API_BASE}/api/chat`, {
       method:'POST',
-      headers:{'Content-Type':'application/json','Authorization':`Bearer ${sessionToken}`},
+      headers:{'Content-Type':'application/json','Authorization':`Bearer ${sessionToken || ''}`},
       body:JSON.stringify({ transcript:text, lang:activeLang, history:history.slice(-8) })
     }).then(r => r.json()).catch(() => ({}));
     const reply = res.replyText || 'Please try again.';
