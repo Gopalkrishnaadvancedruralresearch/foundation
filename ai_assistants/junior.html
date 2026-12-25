@@ -191,7 +191,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 16px 24p
       <div class="ring-overlay" id="ringOverlay">
         <div style="font-size:40px">📞</div>
         <strong>Connecting to AI Júnior...</strong>
-        <small id="ringSub">Connecting call (13s)... Tap to pick up</small>
+        <small id="ringSub">Ringing (13s)... Tap to pick up</small>
       </div>
       <span class="status" id="status">RINGING</span>
     </div>
@@ -221,7 +221,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 16px 24p
         <label class="wide">Message / Enquiry<textarea id="enqMsg" rows="4" placeholder="Write your question or enquiry here..."></textarea></label>
       </div>
       <div class="controls" style="padding:12px 0 0">
-        <button class="btn primary" id="enqSendBtn" disabled>9 · Verify &amp; Send Email</button>
+        <button class="btn primary" id="enqSendBtn" disabled>Verify &amp; Send Email</button>
         <button class="btn" id="closeEnqBtn" type="button">Close</button>
       </div>
       <div class="msg" id="enqOut"></div>
@@ -295,13 +295,13 @@ const clips = {
 };
 
 const ROLE_FORMS = {
-  1:{ title:'1 · Student Enquiry', org:'College / University', extra:'Course / Year / Branch', desc:'Share your academic or project question for Dr. Venu Gopal.' },
-  2:{ title:'2 · Faculty Enquiry', org:'University / Department', extra:'Designation', desc:'Faculty collaboration, guest lecture, or academic enquiry.' },
-  3:{ title:'3 · Freelancer / Developer Enquiry', org:'Company / Independent', extra:'Skills / Domain', desc:'Technical collaboration or project enquiry.' },
-  5:{ title:'5 · Visitor Enquiry', org:'City / Organisation', extra:'Purpose of Visit', desc:'General visitor message or introduction.' },
-  6:{ title:'6 · Partner / Industry Enquiry', org:'Organisation / Company', extra:'Partnership Area', desc:'Institutional or industry collaboration enquiry.' },
-  7:{ title:'7 · Research & SHM Enquiry', org:'Lab / University', extra:'Research Topic', desc:'Questions on SHM, PZT/EMI, or SingBha EMCD research.' },
-  8:{ title:'8 · Hobbies & Projects Enquiry', org:'Affiliation (Optional)', extra:'Topic (Electronics / Robotics)', desc:'Questions about Arduino, circuits, or personal projects.' }
+  1:{ title:'Student Enquiry', org:'College / University', extra:'Course / Year / Branch', desc:'Share your academic or project question for Dr. Venu Gopal.' },
+  2:{ title:'Faculty Enquiry', org:'University / Department', extra:'Designation', desc:'Faculty collaboration, guest lecture, or academic enquiry.' },
+  3:{ title:'Freelancer / Developer Enquiry', org:'Company / Independent', extra:'Skills / Domain', desc:'Technical collaboration or project enquiry.' },
+  5:{ title:'Visitor Enquiry', org:'City / Organisation', extra:'Purpose of Visit', desc:'General visitor message or introduction.' },
+  6:{ title:'Partner / Industry Enquiry', org:'Organisation / Company', extra:'Partnership Area', desc:'Institutional or industry collaboration enquiry.' },
+  7:{ title:'Research & SHM Enquiry', org:'Lab / University', extra:'Research Topic', desc:'Questions on SHM, PZT/EMI, or SingBha EMCD research.' },
+  8:{ title:'Hobbies & Projects Enquiry', org:'Affiliation (Optional)', extra:'Topic (Electronics / Robotics)', desc:'Questions about Arduino, circuits, or personal projects.' }
 };
 
 const LANG_PROMPTS = {
@@ -314,24 +314,63 @@ const LANG_PROMPTS = {
 
 const $ = id => document.getElementById(id);
 const video = $('avatarVideo');
-let callStarted = false, welcomeDone = false, ringTimer = null, ringCountdown = null, clipTimeout = null;
+let callStarted = false, welcomeDone = false, terminated = false;
+let ringTimer = null, ringCountdown = null, clipTimeout = null;
+let ringAudioCtx = null, ringInterval = null;
 let isPlaying = false, selectedOption = null, lockedOption = null, studentFormRecorded = false;
 let unlocked = false, sessionToken = null, secondsLeft = 0, warnedOneMin = false, sessionTimer = null;
 let activeLang = 'en-IN', history = [], recognition = null, savedPasscodeEmail = '';
 
+function playRingBurst(){
+  try{
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!ringAudioCtx) ringAudioCtx = new AudioCtx();
+    if (ringAudioCtx.state === 'suspended') ringAudioCtx.resume();
+    const now = ringAudioCtx.currentTime;
+    const makeTone = (offset, dur) => {
+      const osc = ringAudioCtx.createOscillator();
+      const gain = ringAudioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(425, now + offset);
+      gain.gain.setValueAtTime(0.001, now + offset);
+      gain.gain.exponentialRampToValueAtTime(0.07, now + offset + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + offset + dur);
+      osc.connect(gain).connect(ringAudioCtx.destination);
+      osc.start(now + offset);
+      osc.stop(now + offset + dur + 0.02);
+    };
+    // Classic telecom cadence: 0.4s ring, 0.2s pause, 0.4s ring
+    makeTone(0, 0.4);
+    makeTone(0.6, 0.4);
+  }catch(_){}
+}
+
+function startRingSound(){
+  stopRingSound();
+  playRingBurst();
+  ringInterval = setInterval(playRingBurst, 2200);
+}
+
+function stopRingSound(){
+  clearInterval(ringInterval);
+  ringInterval = null;
+}
+
 function disableAllButtons(){
-  ['togglePadBtn','moreKey','verifyKey','stopBtn','micBtn','enqSendBtn'].forEach(id => $(id).disabled = true);
+  ['togglePadBtn','moreKey','verifyKey','stopBtn','micBtn','enqSendBtn','phoneMicBtn'].forEach(id => $(id).disabled = true);
   document.querySelectorAll('.opt-key').forEach(b => b.disabled = true);
 }
 
 function applyKeypadRules(){
-  if (!welcomeDone){
+  if (terminated || !welcomeDone){
     disableAllButtons();
     return;
   }
   $('togglePadBtn').disabled = false;
   $('stopBtn').disabled = false;
   $('micBtn').disabled = !unlocked;
+  $('phoneMicBtn').disabled = !unlocked;
   $('moreKey').disabled = false;
 
   if (!lockedOption){
@@ -341,13 +380,11 @@ function applyKeypadRules(){
     return;
   }
 
-  // Once any button (1-8) is pressed, disable all others except 4 and M
   document.querySelectorAll('.opt-key').forEach(b => {
     const opt = b.dataset.option;
     b.disabled = !(opt === '4' || opt === lockedOption);
   });
 
-  // Student (1): form recorded -> keep 9 and M active
   const allowVerify = lockedOption === '1' || studentFormRecorded;
   $('verifyKey').disabled = !allowVerify;
   $('enqSendBtn').disabled = !allowVerify;
@@ -375,7 +412,7 @@ function stopVideo(){
 
 function playClip(key, onDone, showPadAfter = true){
   const src = clips[key];
-  if (!src) return;
+  if (!src || terminated) return;
   $('padOverlay').classList.remove('show');
   stopVideo();
   $('status').textContent = 'CONNECTED';
@@ -387,7 +424,9 @@ function playClip(key, onDone, showPadAfter = true){
     isPlaying = true; $('portraitBox').classList.add('playing'); $('status').textContent = 'SPEAKING';
   };
   const finish = () => {
-    stopVideo(); $('status').textContent = 'CONNECTED';
+    stopVideo();
+    if (terminated) return;
+    $('status').textContent = 'CONNECTED';
     if (onDone) onDone();
     if (showPadAfter && !document.body.classList.contains('phone-mode')) $('padOverlay').classList.add('show');
   };
@@ -416,8 +455,8 @@ function setUnlocked(isUnlocked, mode = null, token = null, maxSeconds = null){
   sessionToken = token;
   clearInterval(sessionTimer); warnedOneMin = false;
   const badge = $('accessBadge');
-  $('micBtn').disabled = !isUnlocked || !welcomeDone;
-  $('phoneMicBtn').disabled = !isUnlocked;
+  $('micBtn').disabled = !isUnlocked || !welcomeDone || terminated;
+  $('phoneMicBtn').disabled = !isUnlocked || terminated;
   if (!isUnlocked){
     badge.textContent = 'LOCKED'; badge.classList.remove('ok');
     $('phoneTimer').textContent = 'LOCKED';
@@ -449,10 +488,11 @@ function setUnlocked(isUnlocked, mode = null, token = null, maxSeconds = null){
 
 function startRingWait(durationMs = RING_MS){
   clearTimeout(ringTimer); clearInterval(ringCountdown);
+  startRingSound();
   const endsAt = Date.now() + durationMs;
   const update = () => {
     const rem = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
-    $('ringSub').textContent = `Connecting call (${rem}s)... Tap to pick up`;
+    $('ringSub').textContent = `Ringing (${rem}s)... Tap to pick up`;
   };
   update();
   ringCountdown = setInterval(update, 500);
@@ -461,7 +501,9 @@ function startRingWait(durationMs = RING_MS){
 
 function pickupCall(){
   if (callStarted) return;
+  terminated = false;
   callStarted = true;
+  stopRingSound();
   clearTimeout(ringTimer); clearInterval(ringCountdown);
   $('ringOverlay').classList.add('hidden');
   $('status').textContent = 'CONNECTED';
@@ -472,7 +514,30 @@ function pickupCall(){
   });
 }
 
+function terminateCall(){
+  terminated = true;
+  callStarted = false;
+  welcomeDone = false;
+  lockedOption = null;
+  studentFormRecorded = false;
+  stopRingSound();
+  clearTimeout(ringTimer); clearInterval(ringCountdown);
+  stopVideo();
+  if (recognition){ try{ recognition.stop(); }catch(_){} }
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  setUnlocked(false);
+  hideEnquiryForm();
+  document.body.classList.remove('phone-mode', 'has-right');
+  $('padOverlay').classList.remove('show');
+  disableAllButtons();
+  $('status').textContent = 'STOPPED';
+  $('statusText').textContent = 'Call stopped. Tap the call screen to call again or reload the page.';
+  $('ringSub').textContent = 'Call stopped. Tap to call again or reload page.';
+  $('ringOverlay').classList.remove('hidden');
+}
+
 function enterPhoneMode(){
+  if (terminated) return;
   stopVideo();
   hideEnquiryForm();
   $('padOverlay').classList.remove('show');
@@ -492,36 +557,17 @@ function exitPhoneMode(){
   document.body.classList.remove('phone-mode', 'has-right');
   $('status').textContent = 'CONNECTED';
   applyKeypadRules();
-  $('padOverlay').classList.add('show');
+  if (!terminated) $('padOverlay').classList.add('show');
 }
 
 $('ringOverlay').onclick = pickupCall;
-$('togglePadBtn').onclick = () => { if (!isPlaying) $('padOverlay').classList.toggle('show'); };
+$('togglePadBtn').onclick = () => { if (!isPlaying && !terminated) $('padOverlay').classList.toggle('show'); };
 $('hidePadBtn').onclick = () => $('padOverlay').classList.remove('show');
 $('closeEnqBtn').onclick = hideEnquiryForm;
 $('moreKey').onclick = enterPhoneMode;
 $('exitPhoneBtn').onclick = exitPhoneMode;
-$('stopBtn').onclick = () => {
-  stopVideo();
-  if (recognition){ try{ recognition.stop(); }catch(_){} }
-  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-  $('status').textContent = 'CONNECTED';
-  if (!document.body.classList.contains('phone-mode')) $('padOverlay').classList.add('show');
-};
-
-$('hangupPhoneBtn').onclick = () => {
-  setUnlocked(false);
-  exitPhoneMode();
-  welcomeDone = false;
-  lockedOption = null;
-  studentFormRecorded = false;
-  disableAllButtons();
-  $('status').textContent = 'RINGING';
-  $('statusText').textContent = 'Call ended. Reconnecting in 13s...';
-  $('ringOverlay').classList.remove('hidden');
-  callStarted = false;
-  startRingWait(RING_MS);
-};
+$('stopBtn').onclick = terminateCall;
+$('hangupPhoneBtn').onclick = terminateCall;
 
 $('phoneLang').onchange = () => {
   activeLang = $('phoneLang').value;
@@ -530,26 +576,24 @@ $('phoneLang').onchange = () => {
 
 document.querySelectorAll('.opt-key').forEach(btn => {
   btn.onclick = () => {
-    if (!welcomeDone || isPlaying) return;
+    if (terminated || !welcomeDone || isPlaying) return;
     const opt = btn.dataset.option;
     selectedOption = opt;
     document.querySelectorAll('.opt-key').forEach(b => b.classList.toggle('selected', b === btn));
 
-    // Option 4 (About Me) plays video only — no form; does not lock out other options
     if (opt === '4'){
       hideEnquiryForm();
       playClip('4', null, false);
       return;
     }
 
-    // Lock all other options except 4 and M once a button is pressed
     lockedOption = opt;
     if (opt === '1') studentFormRecorded = true;
 
     const cfg = ROLE_FORMS[opt];
     if (cfg){
       $('enqHeading').textContent = cfg.title;
-      $('enqTitle').textContent = cfg.title + (opt === '1' ? ' · Form Recorded (9 & M Active)' : '');
+      $('enqTitle').textContent = cfg.title + (opt === '1' ? ' · Form Recorded' : '');
       $('enqDesc').textContent = cfg.desc;
       $('enqOrgLabel').childNodes[0].textContent = cfg.org;
       $('enqExtraLabel').childNodes[0].textContent = cfg.extra;
@@ -636,7 +680,7 @@ $('unlockBtn').onclick = () => verifyCode($('codeInput').value);
 $('phoneUnlockBtn').onclick = () => verifyCode($('phoneCode').value);
 
 async function startMic(){
-  if (!unlocked) return speak('Please unlock with a 4-letter code first.');
+  if (!unlocked || terminated) return speak('Please unlock with a 4-letter code first.');
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) return speak('Browser speech input is not supported here.');
   recognition = new SR();
