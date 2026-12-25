@@ -138,7 +138,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 16px 24p
   <div class="avatar-wrap">
     <div class="portrait-box" id="portraitBox">
       <img id="faceIdle" src="assets/1.gif" alt="AI Júnior Venu Gopal standby">
-      <video id="avatarVideo" playsinline preload="auto"></video>
+      <video id="avatarVideo" playsinline preload="metadata"></video>
 
       <div class="pad-overlay" id="padOverlay">
         <div class="pad-top">
@@ -191,7 +191,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 16px 24p
       <div class="ring-overlay" id="ringOverlay">
         <div style="font-size:40px">📞</div>
         <strong>Connecting to AI Júnior...</strong>
-        <small>Tap to pick up</small>
+        <small id="ringSub">Have patience, loading video &amp; connecting (13s)... Tap to pick up</small>
       </div>
       <span class="status" id="status">RINGING</span>
     </div>
@@ -266,6 +266,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 16px 24p
 <script>
 const API_BASE = ''; // Set to your Cloudflare Worker URL, e.g. 'https://ai-junior-worker.your-sub.workers.dev'
 const CONTACT_EMAIL = 'founder@garrf.in';
+const RING_MS = 13000; // 13-second waiting period for MP4 loading & call connect
 const clips = {
   welcome:'assets/00.mp4', 1:'assets/01.mp4', 2:'assets/02.mp4', 3:'assets/03.mp4',
   4:'assets/04.mp4', 5:'assets/05.mp4', 6:'assets/06.mp4', 7:'assets/07.mp4',
@@ -282,7 +283,8 @@ const LANG_PROMPTS = {
 
 const $ = id => document.getElementById(id);
 const video = $('avatarVideo');
-let callStarted = false, isPlaying = false, selectedOption = null;
+let callStarted = false, ringTimer = null, ringCountdown = null, clipTimeout = null;
+let isPlaying = false, selectedOption = null;
 let sessionToken = null, sessionMode = null, secondsLeft = 0, warnedOneMin = false, sessionTimer = null;
 let activeLang = 'en-IN', history = [], recognition = null;
 
@@ -297,6 +299,7 @@ function speak(text, lang = activeLang){
 }
 
 function stopVideo(){
+  clearTimeout(clipTimeout);
   video.pause(); video.removeAttribute('src'); video.load();
   isPlaying = false; $('portraitBox').classList.remove('playing');
 }
@@ -306,14 +309,35 @@ function playClip(key, onDone, showPadAfter = true){
   if (!src) return;
   $('padOverlay').classList.remove('show');
   stopVideo();
+  $('status').textContent = 'LOADING MP4';
+  $('statusText').textContent = `Loading ${key}.mp4... please wait.`;
   video.src = src;
-  video.onplay = () => { isPlaying = true; $('portraitBox').classList.add('playing'); $('status').textContent = 'SPEAKING'; };
-  video.onended = video.onerror = () => {
+  video.onwaiting = () => { $('status').textContent = 'BUFFERING'; };
+  video.onplay = () => {
+    clearTimeout(clipTimeout);
+    isPlaying = true; $('portraitBox').classList.add('playing'); $('status').textContent = 'SPEAKING';
+  };
+  const finish = () => {
     stopVideo(); $('status').textContent = 'CONNECTED';
     if (onDone) onDone();
     if (showPadAfter && !document.body.classList.contains('phone-mode')) $('padOverlay').classList.add('show');
   };
-  video.play().catch(() => { if (onDone) onDone(); });
+  video.onended = finish;
+  video.onerror = () => {
+    clearTimeout(clipTimeout);
+    stopVideo(); $('status').textContent = 'CONNECTED';
+    $('statusText').textContent = 'Video unavailable; continuing in audio/keypad mode.';
+    if (onDone) onDone();
+    if (showPadAfter && !document.body.classList.contains('phone-mode')) $('padOverlay').classList.add('show');
+  };
+  // Safety fallback if a slow MP4 never starts within 13s
+  clipTimeout = setTimeout(() => {
+    if (!isPlaying) finish();
+  }, RING_MS);
+  video.play().catch(() => {
+    clearTimeout(clipTimeout);
+    if (onDone) onDone();
+  });
 }
 
 function setBaseControls(on){
@@ -360,9 +384,34 @@ function setUnlocked(unlocked, mode = null, token = null, maxSeconds = null){
   sessionTimer = setInterval(tick, 1000);
 }
 
+function startRingWait(durationMs = RING_MS){
+  clearTimeout(ringTimer);
+  clearInterval(ringCountdown);
+  const endsAt = Date.now() + durationMs;
+  const updateRing = () => {
+    const rem = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+    $('ringSub').textContent = `Loading MP4 & connecting (${rem}s)... Tap to pick up`;
+  };
+  updateRing();
+  ringCountdown = setInterval(updateRing, 500);
+  ringTimer = setTimeout(() => {
+    clearInterval(ringCountdown);
+    if (callStarted) return;
+    callStarted = true;
+    $('ringOverlay').classList.add('hidden');
+    $('status').textContent = 'CONNECTED';
+    playClip('welcome', () => {
+      setBaseControls(true);
+      $('statusText').textContent = 'Choose 1–8, 9 to email, or M for Telephone Agent.';
+    });
+  }, durationMs);
+}
+
 function pickupCall(){
   if (callStarted) return;
   callStarted = true;
+  clearTimeout(ringTimer);
+  clearInterval(ringCountdown);
   $('ringOverlay').classList.add('hidden');
   $('status').textContent = 'CONNECTED';
   playClip('welcome', () => {
@@ -391,7 +440,6 @@ function exitPhoneMode(){
 }
 
 $('ringOverlay').onclick = pickupCall;
-setTimeout(pickupCall, 3500);
 $('togglePadBtn').onclick = () => { if (!isPlaying) $('padOverlay').classList.toggle('show'); };
 $('hidePadBtn').onclick = () => $('padOverlay').classList.remove('show');
 $('speakBtn').onclick = () => playClip('welcome');
@@ -403,10 +451,11 @@ $('phoneBookTabBtn').onclick = () => { exitPhoneMode(); $('name').focus(); };
 $('hangupPhoneBtn').onclick = () => {
   setUnlocked(false);
   exitPhoneMode();
-  $('status').textContent = 'ENDED';
-  $('statusText').textContent = 'Call ended. Tap to reconnect.';
+  $('status').textContent = 'RINGING';
+  $('statusText').textContent = 'Call ended. Reconnecting in 13s...';
   $('ringOverlay').classList.remove('hidden');
   callStarted = false;
+  startRingWait(RING_MS);
 };
 
 $('phoneLang').onchange = () => {
@@ -543,6 +592,10 @@ async function confirmBooking(){
 
 $('bookBtn').onclick = confirmBooking;
 $('verifyKey').onclick = () => playClip('verify', confirmBooking, false);
+
+window.addEventListener('DOMContentLoaded', () => {
+  startRingWait(RING_MS);
+});
 </script>
 </body>
 </html>
