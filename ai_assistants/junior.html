@@ -107,10 +107,10 @@ body.phone-mode #faceIdle{opacity:1;z-index:1}
 body.phone-mode .phone-hud{display:flex}
 .phone-top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px}
 .phone-pill{background:rgba(16,46,69,.82);border:1px solid rgba(255,255,255,.25);border-radius:99px;padding:6px 11px;font-weight:700}
-.phone-drawer{background:rgba(16,46,69,.78);border:1px solid rgba(255,255,255,.22);border-radius:16px;padding:12px;display:grid;gap:8px;backdrop-filter:blur(2px)}
+.phone-drawer{background:rgba(16,46,69,.82);border:1px solid rgba(255,255,255,.22);border-radius:16px;padding:12px;display:grid;gap:8px;backdrop-filter:blur(2px)}
 .phone-row{display:flex;gap:8px;flex-wrap:wrap}
 .phone-hud input,.phone-hud select{background:rgba(255,255,255,.94);color:#12324a;margin-top:0;flex:1;min-width:120px}
-.phone-transcript{font-size:13px;line-height:1.35;max-height:84px;overflow:auto;color:#e6f2f7}
+.phone-transcript{font-size:13px;line-height:1.35;max-height:76px;overflow:auto;color:#e6f2f7}
 .badge{display:inline-block;padding:3px 9px;border-radius:99px;font-size:11px;font-weight:700;background:#fef3c7;color:#92400e}
 .badge.ok{background:#dcfce7;color:#166534}
 
@@ -164,7 +164,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 16px 24p
           <button class="mini-btn" id="exitPhoneBtn" type="button">Back to Keypad</button>
         </div>
         <div class="phone-drawer">
-          <div class="phone-transcript" id="phoneTranscript">Pick a language, enter your 4-letter VIP code or request an email passcode.</div>
+          <div class="phone-transcript" id="phoneTranscript">Pick a language, enter your 4-letter VIP code, or enter your email to receive a 4-letter passcode.</div>
           <div class="phone-row">
             <select id="phoneLang">
               <option value="en-IN" selected>English (IN)</option>
@@ -175,6 +175,10 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 16px 24p
             </select>
             <input id="phoneCode" maxlength="4" placeholder="4-letter code">
             <button class="btn success" id="phoneUnlockBtn" type="button">Unlock</button>
+          </div>
+          <div class="phone-row">
+            <input id="phoneEmail" type="email" placeholder="Email ID for 4-letter passcode">
+            <button class="btn" id="phoneSendCodeBtn" type="button">Send Passcode</button>
           </div>
           <div class="phone-row">
             <button class="btn primary" id="phoneMicBtn" type="button" disabled>🎙 Talk</button>
@@ -302,11 +306,11 @@ const ROLE_FORMS = {
 };
 
 const LANG_PROMPTS = {
-  'en-IN':'You are in Telephone Agent mode. Enter your 4-letter VIP code for unlimited time, or enter your email for a 4-letter passcode with a 10-minute session.',
-  'te-IN':'మీరు టెలిఫోన్ ఏజెంట్ మోడ్‌లో ఉన్నారు. అపరిమిత సమయం కోసం 4-అక్షరాల కోడ్ లేదా 10 నిమిషాల పాస్‌కోడ్ కోసం ఈమెయిల్ నమోదు చేయండి.',
-  'hi-IN':'आप टेलीफोन एजेंट मोड में हैं। असीमित समय के लिए 4-अक्षर का कोड या 10 मिनट के पासकोड के लिए ईमेल दर्ज करें।',
-  'ta-IN':'நீங்கள் தொலைபேசி முகவர் பயன்முறையில் உள்ளீர்கள். 4-எழுத்து குறியீடு அல்லது மின்னஞ்சல் கடவுச்சொல்லை உள்ளிடவும்.',
-  'kn-IN':'ನೀವು ಟೆಲಿಫೋನ್ ಏಜೆಂಟ್ ಮೋಡ್‌ನಲ್ಲಿದ್ದೀರಿ. 4-ಅಕ್ಷರದ ಕೋಡ್ ಅಥವಾ ಇಮೇಲ್ ಪಾಸ್‌ಕೋಡ್ ನಮೂದಿಸಿ.'
+  'en-IN':'You are in Telephone Agent mode. Enter your 4-letter VIP code for unlimited time, or enter your email ID to receive a 4-letter passcode for a 10-minute session.',
+  'te-IN':'మీరు టెలిఫోన్ ఏజెంట్ మోడ్‌లో ఉన్నారు. అపరిమిత సమయం కోసం 4-అక్షరాల కోడ్ లేదా 10 నిమిషాల పాస్‌కోడ్ కోసం మీ ఈమెయిల్ నమోదు చేయండి.',
+  'hi-IN':'आप टेलीफोन एजेंट मोड में हैं। असीमित समय के लिए 4-अक्षर का कोड या 10 मिनट के पासकोड के लिए अपना ईमेल दर्ज करें।',
+  'ta-IN':'நீங்கள் தொலைபேசி முகவர் பயன்முறையில் உள்ளீர்கள். 4-எழுத்து குறியீடு அல்லது மின்னஞ்சல் கடவுச்சொல்லுக்கு உங்கள் மின்னஞ்சலை உள்ளிடவும்.',
+  'kn-IN':'ನೀವು ಟೆಲಿಫೋನ್ ಏಜೆಂಟ್ ಮೋಡ್‌ನಲ್ಲಿದ್ದೀರಿ. 4-ಅಕ್ಷರದ ಕೋಡ್ ಅಥವಾ ಇಮೇಲ್ ಪಾಸ್‌ಕೋಡ್‌ಗಾಗಿ ನಿಮ್ಮ ಇಮೇಲ್ ನಮೂದಿಸಿ.'
 };
 
 const $ = id => document.getElementById(id);
@@ -314,7 +318,7 @@ const video = $('avatarVideo');
 let callStarted = false, ringTimer = null, ringCountdown = null, clipTimeout = null;
 let isPlaying = false, selectedOption = null, unlocked = false;
 let sessionToken = null, secondsLeft = 0, warnedOneMin = false, sessionTimer = null;
-let activeLang = 'en-IN', history = [], recognition = null;
+let activeLang = 'en-IN', history = [], recognition = null, savedPasscodeEmail = '';
 
 function speak(text, lang = activeLang){
   $('statusText').textContent = text;
@@ -362,6 +366,18 @@ function setBaseControls(on){
 }
 
 function showMsg(id, text){ $(id).textContent = text; $(id).classList.add('show'); }
+
+function syncPasscodeEmail(val){
+  const clean = (val || '').trim();
+  if (!clean) return;
+  savedPasscodeEmail = clean;
+  $('phoneEmail').value = clean;
+  $('authEmail').value = clean;
+  if (!$('email').value.trim()) $('email').value = clean;
+}
+
+$('phoneEmail').addEventListener('input', e => syncPasscodeEmail(e.target.value));
+$('authEmail').addEventListener('input', e => syncPasscodeEmail(e.target.value));
 
 function setUnlocked(isUnlocked, mode = null, token = null, maxSeconds = null){
   unlocked = isUnlocked;
@@ -428,6 +444,10 @@ function enterPhoneMode(){
   $('padOverlay').classList.remove('show');
   $('ringOverlay').classList.add('hidden');
   document.body.classList.add('phone-mode');
+  if (savedPasscodeEmail){
+    $('phoneEmail').value = savedPasscodeEmail;
+    $('authEmail').value = savedPasscodeEmail;
+  }
   activeLang = $('phoneLang').value;
   speak(LANG_PROMPTS[activeLang] || LANG_PROMPTS['en-IN'], activeLang);
 }
@@ -500,21 +520,38 @@ $('enqSendBtn').onclick = sendEnquiry;
 $('verifyKey').onclick = () => playClip('verify', sendEnquiry, false);
 
 async function requestPasscode(email){
-  const target = (email || '').trim();
-  if (!target.includes('@')) return showMsg('authMsg', 'Enter a valid email address first.');
-  $('email').value = $('email').value || target;
-  if (!API_BASE) return showMsg('authMsg', `Set API_BASE to your Cloudflare Worker URL to email a 4-letter passcode to ${target}.`);
+  const target = (email || savedPasscodeEmail || '').trim();
+  if (!target.includes('@')){
+    const msg = 'Enter a valid email ID first.';
+    showMsg('authMsg', msg);
+    $('phoneTranscript').textContent = msg;
+    return;
+  }
+  syncPasscodeEmail(target);
+  if (!API_BASE){
+    const msg = `Saved ${target}. Set API_BASE to your Cloudflare Worker URL to send the 4-letter passcode.`;
+    showMsg('authMsg', msg);
+    $('phoneTranscript').textContent = msg;
+    return;
+  }
   const res = await fetch(`${API_BASE}/api/request-passcode`, {
     method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ email: target })
   }).then(r => r.json()).catch(() => ({ ok:false }));
-  showMsg('authMsg', res.ok
+  const msg = res.ok
     ? `4-letter passcode sent to ${target}. Check Inbox & Spam, wait a few minutes, press M, and enter it.`
-    : `Could not send passcode: ${res.error || 'Worker error'}`);
+    : `Could not send passcode: ${res.error || 'Worker error'}`;
+  showMsg('authMsg', msg);
+  $('phoneTranscript').textContent = msg;
 }
 
 async function verifyCode(rawCode){
   const code = (rawCode || '').trim().toUpperCase();
-  if (!/^[A-Z]{4}$/.test(code)) return showMsg('authMsg', 'Enter a 4-letter code (VIP or email passcode).');
+  if (!/^[A-Z]{4}$/.test(code)){
+    const msg = 'Enter a 4-letter code (VIP or email passcode).';
+    showMsg('authMsg', msg);
+    $('phoneTranscript').textContent = msg;
+    return;
+  }
   if (!API_BASE){
     setUnlocked(true, 'vip', 'local-preview', null);
     return speak('Preview unlocked. Connect API_BASE for live verification.');
@@ -522,13 +559,20 @@ async function verifyCode(rawCode){
   const res = await fetch(`${API_BASE}/api/verify-code`, {
     method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ code })
   }).then(r => r.json()).catch(() => ({ ok:false }));
-  if (!res.ok) return showMsg('authMsg', res.error || 'Invalid or expired code.');
-  if (res.email) $('email').value = $('email').value || res.email;
+  if (!res.ok){
+    const msg = res.error || 'Invalid or expired code.';
+    showMsg('authMsg', msg);
+    $('phoneTranscript').textContent = msg;
+    return;
+  }
+  if (res.email) syncPasscodeEmail(res.email);
   setUnlocked(true, res.mode, res.token, res.maxSeconds);
-  showMsg('authMsg', res.mode === 'vip' ? 'VIP 4-letter code verified (unlimited time).' : 'Email passcode verified (10-minute session).');
+  const msg = res.mode === 'vip' ? 'VIP 4-letter code verified (unlimited time).' : 'Email passcode verified (10-minute session).';
+  showMsg('authMsg', msg);
   speak('Unlocked. You can talk now or book a time on Dr. Venu Gopal’s calendar.');
 }
-$('sendCodeBtn').onclick = () => requestPasscode($('authEmail').value || $('email').value);
+$('sendCodeBtn').onclick = () => requestPasscode($('authEmail').value || $('phoneEmail').value);
+$('phoneSendCodeBtn').onclick = () => requestPasscode($('phoneEmail').value || $('authEmail').value);
 $('unlockBtn').onclick = () => verifyCode($('codeInput').value);
 $('phoneUnlockBtn').onclick = () => verifyCode($('phoneCode').value);
 
