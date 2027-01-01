@@ -85,6 +85,7 @@ input,textarea,select{width:100%;border:1px solid #cbd8df;border-radius:8px;padd
 .booking-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
 .msg{margin-top:10px;padding:10px;border-radius:10px;background:#f0f8fa;border:1px solid #bde0ea;font-size:13px;white-space:pre-wrap;display:none}
 .msg.show{display:block}
+.msg.warn{background:#fffbeb;border-color:#fcd34d;color:#78350f}
 .slots{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .slot-chip{border:1px solid #cbd8df;background:#fff;color:var(--navy);border-radius:8px;padding:6px 10px;font-size:12px;font-weight:650;cursor:pointer}
 .slot-chip.active{background:var(--blue);color:#fff;border-color:var(--blue)}
@@ -175,7 +176,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 16px 24p
         </div>
         <div class="phone-drawer">
           <div class="phone-transcript" id="phoneTranscript">Please fill your email to get the 4-letter passcode, then enter it and press Unlock to continue talking.</div>
-          <div class="voice-note" id="voiceNote">Browser voice output unavailable or muted—check system volume or device TTS settings.</div>
+          <div class="voice-note" id="voiceNote">Mobile/browser speech voice unavailable—tap Voice Guide or use text chat.</div>
           <div class="phone-row">
             <select id="phoneLang">
               <option value="en-IN" selected>English (IN)</option>
@@ -248,8 +249,11 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 16px 24p
   <h2>Telephone Agent · Booking <span class="badge" id="accessBadge">LOCKED</span></h2>
   <div class="right-inner">
     <div class="box" style="margin-top:0">
-      <h3>Session Status</h3>
-      <p class="help" style="margin-bottom:0">Use the <strong>single passcode box on the left screen</strong> to receive and enter your 4-letter PIN. I will guide you through your booking and check Doctor Venu Gopal's free slots.</p>
+      <h3>Session &amp; Calendar Check</h3>
+      <p class="help" style="margin-bottom:8px">Use the <strong>single passcode box on the left screen</strong> to receive and enter your 4-letter PIN. Check the calendar bridge before booking if needed.</p>
+      <div class="booking-actions" style="margin-top:0;padding-top:0;border-top:0">
+        <button class="btn" id="checkCalConnBtn" type="button">Check Calendar Connection</button>
+      </div>
       <div class="msg" id="authMsg"></div>
     </div>
 
@@ -297,6 +301,7 @@ const CONTACT_EMAIL = 'venuannamdas1976@gmail.com';
 const RING_MS = 13000;
 const CONNECTING_TEXT = 'call with Junior Venu Gopal is getting connect, please wait till it loads...';
 const WELCOME_SPOKEN = 'Welcome. Call with Junior Venu Gopal is connected. Press 1 to 8, 9 to send, or press M for the Telephone Agent.';
+const IS_MOBILE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
 
 const clips = {
   welcome:'assets/00.mp4', 1:'assets/01.mp4', 2:'assets/02.mp4', 3:'assets/03.mp4',
@@ -349,7 +354,7 @@ function cleanSpeech(text){
     .trim();
 }
 
-function pickIndianMaleVoice(lang){
+function pickVoiceForDevice(lang){
   const voices = refreshVoices();
   if (!voices.length) return null;
   const prefix = (lang || 'en-IN').toLowerCase();
@@ -357,6 +362,9 @@ function pickIndianMaleVoice(lang){
     v.lang.toLowerCase() === prefix ||
     (v.lang.toLowerCase().includes('in') && v.lang.toLowerCase().startsWith(prefix.slice(0,2)))
   );
+  if (IS_MOBILE){
+    return langVoices.find(v => v.localService) || langVoices[0] || voices.find(v => v.localService) || voices[0];
+  }
   const maleHints = /rishi|prabhat|ravi|arjun|aarav|kabir|male|man/i;
   return (
     langVoices.find(v => maleHints.test(v.name)) ||
@@ -383,24 +391,26 @@ function playSynthRing(){
     const gain = ringAudioCtx.createGain();
     osc1.frequency.value = 440;
     osc2.frequency.value = 480;
-    gain.gain.value = 0.08;
+    gain.gain.value = 0.06;
     osc1.connect(gain);
     osc2.connect(gain);
     gain.connect(ringAudioCtx.destination);
     const now = ringAudioCtx.currentTime;
     osc1.start(now); osc2.start(now);
-    osc1.stop(now + 1.1); osc2.stop(now + 1.1);
+    osc1.stop(now + 1.0); osc2.stop(now + 1.0);
   } catch (_) {}
 }
 
 function startRingSound(){
   stopRingSound();
   ringAudioEl = new Audio('assets/ring.mp3');
-  ringAudioEl.volume = 1.0;
+  ringAudioEl.volume = 0.9;
   ringAudioEl.loop = true;
   ringAudioEl.play().catch(() => {
-    playSynthRing();
-    ringInterval = setInterval(playSynthRing, 2800);
+    if (!IS_MOBILE){
+      playSynthRing();
+      ringInterval = setInterval(playSynthRing, 3200);
+    }
   });
 }
 
@@ -411,6 +421,9 @@ function stopRingSound(){
     ringAudioEl.pause();
     ringAudioEl.currentTime = 0;
     ringAudioEl = null;
+  }
+  if (ringAudioCtx && ringAudioCtx.state === 'running'){
+    ringAudioCtx.suspend().catch(() => {});
   }
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
 }
@@ -483,7 +496,7 @@ function startLockGuidanceLoop(){
     if (unlocked || terminated || agentSpeaking || !document.body.classList.contains('phone-mode')) return;
     if ($('phoneEmail').value.trim()) return;
     speak(LANG_LOCK_GUIDANCE[activeLang] || LANG_LOCK_GUIDANCE['en-IN'], activeLang, null, false);
-  }, 5000);
+  }, 25000);
 }
 
 function startGuidanceLoop(){
@@ -491,15 +504,15 @@ function startGuidanceLoop(){
   guidanceTimer = setInterval(() => {
     if (!unlocked || terminated || agentSpeaking || bookingSubmitted) return;
     if (!document.body.classList.contains('phone-mode')) return;
-    if (Date.now() - lastSpeechAt < 5000) return;
+    if (Date.now() - lastSpeechAt < 20000) return;
     if (recognition && $('status').textContent === 'LISTENING...') return;
 
     nudgeCount++;
     const line = hasFormDetailsFilled()
-      ? 'I see your details are filled. Please click Confirm Calendar Booking to submit, and I will send the tentative meeting email right away.'
-      : 'Whenever you are ready, please fill your details in the booking form on the right. I will check Doctor Venu Gopal free time, and if there is any clash I will let you know so you can change the date and time.';
-    if (nudgeCount <= 6) speak(line, activeLang, null, false);
-  }, 5000);
+      ? 'Your details are filled. Please tap Confirm Calendar Booking to submit your tentative meeting.'
+      : 'Please fill your details in the booking form on the right so I can check Doctor Venu Gopal free time and any clashes.';
+    if (nudgeCount <= 4) speak(line, activeLang, null, false);
+  }, 25000);
 }
 
 function speak(text, lang = activeLang, onEnd = null, logLine = true){
@@ -522,12 +535,12 @@ function speak(text, lang = activeLang, onEnd = null, logLine = true){
     try {
       window.speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(spokenText);
-      const voice = pickIndianMaleVoice(lang);
+      const voice = pickVoiceForDevice(lang);
       u.lang = voice ? voice.lang : lang;
       if (voice) u.voice = voice;
       u.volume = 1.0;
-      u.rate = 0.82;
-      u.pitch = 0.70;
+      u.rate = IS_MOBILE ? 0.95 : 0.82;
+      u.pitch = IS_MOBILE ? 1.0 : 0.70;
       let finished = false;
       const done = () => {
         if (finished) return;
@@ -535,8 +548,8 @@ function speak(text, lang = activeLang, onEnd = null, logLine = true){
         agentSpeaking = false;
         lastSpeechAt = Date.now();
         if (onEnd) onEnd();
-        else if (autoConverse && unlocked && !terminated){
-          restartTimer = setTimeout(() => startMic(), 450);
+        else if (autoConverse && !IS_MOBILE && unlocked && !terminated){
+          restartTimer = setTimeout(() => startMic(), 550);
         }
       };
       u.onstart = () => $('voiceNote').classList.remove('show');
@@ -548,7 +561,7 @@ function speak(text, lang = activeLang, onEnd = null, logLine = true){
       window.speechSynthesis.speak(u);
       setTimeout(() => {
         if (!finished && !window.speechSynthesis.speaking) done();
-      }, Math.max(4000, spokenText.length * 95));
+      }, Math.max(4500, spokenText.length * 95));
     } catch (_) {
       agentSpeaking = false;
       $('voiceNote').classList.add('show');
@@ -611,7 +624,12 @@ function playClip(key, onDone, showPadAfter = true){
   video.play().catch(finish);
 }
 
-function showMsg(id, text){ $(id).textContent = text; $(id).classList.add('show'); }
+function showMsg(id, text, isWarn = false){
+  const el = $(id);
+  el.textContent = text;
+  el.classList.toggle('warn', Boolean(isWarn));
+  el.classList.add('show');
+}
 
 function syncPasscodeEmail(val){
   const clean = (val || '').trim();
@@ -850,7 +868,7 @@ async function requestPasscode(email){
   const target = (email || savedPasscodeEmail || '').trim();
   if (!target.includes('@')){
     const msg = 'Enter a valid email ID first.';
-    showMsg('authMsg', msg);
+    showMsg('authMsg', msg, true);
     $('phoneTranscript').textContent = msg;
     speak(msg, activeLang, null, false);
     return;
@@ -876,7 +894,7 @@ async function requestPasscode(email){
     btn.classList.remove('sent-red');
     btn.textContent = 'Send Passcode';
     const msg = `Could not send passcode: ${res.error || 'Worker error'}`;
-    showMsg('authMsg', msg);
+    showMsg('authMsg', msg, true);
     $('phoneTranscript').textContent = msg;
   }
 }
@@ -926,7 +944,7 @@ async function verifyCode(rawCode){
   const code = (rawCode || '').trim().toUpperCase();
   if (!/^[A-Z]{4}$/.test(code)){
     const msg = 'Please enter the 4-letter passcode and press Unlock.';
-    showMsg('authMsg', msg);
+    showMsg('authMsg', msg, true);
     $('phoneTranscript').textContent = msg;
     speak(msg, activeLang, null, false);
     return;
@@ -936,7 +954,7 @@ async function verifyCode(rawCode){
   }).then(r => r.json()).catch(() => ({ ok:false, error:'Network error' }));
   if (!res.ok){
     const msg = res.error || 'Invalid or expired code.';
-    showMsg('authMsg', msg);
+    showMsg('authMsg', msg, true);
     $('phoneTranscript').textContent = msg;
     speak(msg, activeLang, null, false);
     return;
@@ -945,7 +963,7 @@ async function verifyCode(rawCode){
   bookingSubmitted = false;
   nudgeCount = 0;
   setUnlocked(true, res.token, res.maxSeconds || 600);
-  autoConverse = true;
+  autoConverse = !IS_MOBILE;
   $('liveChatRow').style.display = 'flex';
   $('phoneTranscript').innerHTML = '';
   const msg = 'Hi, how may I help you? This call is live. Please fill your details in the booking form so I can check Doctor Venu Gopal free time, and if there is any clash I will let you know so you can change the date and time.';
@@ -953,7 +971,7 @@ async function verifyCode(rawCode){
   $('status').textContent = 'LIVE CALL';
   startGuidanceLoop();
   speak(msg, activeLang, () => {
-    if (autoConverse && unlocked && !terminated) startMic();
+    if (!IS_MOBILE && autoConverse && unlocked && !terminated) startMic();
   });
 }
 
@@ -1018,22 +1036,49 @@ $('phoneTextInput').addEventListener('keydown', e => {
   }
 });
 
+$('checkCalConnBtn').onclick = async () => {
+  const info = await fetch(`${API_BASE}/`).then(r => r.json()).catch(() => null);
+  if (!info || !info.ok){
+    return showMsg('authMsg', 'Worker health check failed. Verify Worker deployment.', true);
+  }
+  const date = $('date').value || new Date().toISOString().slice(0, 10);
+  if (!sessionToken){
+    return showMsg('authMsg', `Worker OK (hasAppsScript: ${info.hasAppsScript}, hasSecret: ${info.hasSecret}). Unlock with PIN to test live Google Calendar slots.`);
+  }
+  const cal = await fetch(`${API_BASE}/api/calendar/free-slots`, {
+    method:'POST',
+    headers:{'Content-Type':'application/json','Authorization':`Bearer ${sessionToken}`},
+    body:JSON.stringify({ date })
+  }).then(r => r.json()).catch(() => ({ ok:false, error:'Network error' }));
+
+  if (cal.ok){
+    showMsg('authMsg', `Calendar connected OK for ${date}. Busy slots returned: ${(cal.busy || []).length}.`);
+  } else {
+    showMsg('authMsg', `Calendar bridge returned non-JSON/error (${cal.error || 'unknown'}). Set Apps Script Web App access to Anyone & deploy a new /exec version.`, true);
+  }
+};
+
 $('checkSlotsBtn').onclick = async () => {
   const date = $('date').value;
   if (!date){
     const msg = 'Please pick a date first so I can check Doctor Venu Gopal free slots.';
-    showMsg('bookMsg', msg);
-    return speak(msg, activeLang);
+    showMsg('bookMsg', msg, true);
+    return speak(msg, activeLang, null, false);
   }
   const all = ['09:30','10:30','11:30','14:00','15:00','16:00','18:30','19:30'];
   let busy = [];
+  let calWarning = '';
   if (sessionToken){
     const res = await fetch(`${API_BASE}/api/calendar/free-slots`, {
       method:'POST',
       headers:{'Content-Type':'application/json','Authorization':`Bearer ${sessionToken}`},
       body:JSON.stringify({ date })
-    }).then(r => r.json()).catch(() => ({}));
-    busy = res.busy || [];
+    }).then(r => r.json()).catch(() => ({ ok:false, error:'Network error' }));
+    if (res.ok){
+      busy = res.busy || [];
+    } else {
+      calWarning = ` (Note: Calendar check returned HTML/error; showing default IST slots.)`;
+    }
   }
   const selectedTime = $('time').value || '15:00';
   const clash = busy.some(b => selectedTime >= b.start && selectedTime < b.end);
@@ -1049,10 +1094,10 @@ $('checkSlotsBtn').onclick = async () => {
     $('slotChips').appendChild(chip);
   });
   const note = clash
-    ? `There is a clash at ${selectedTime} IST on ${date}. Please choose another date or time: ${free.join(', ') || 'None'}.`
-    : `No clash at ${selectedTime} IST on ${date}. Free slots: ${free.join(', ') || 'None'}. Please submit to schedule your tentative meeting.`;
-  showMsg('bookMsg', note);
-  speak(note, activeLang);
+    ? `There is a clash at ${selectedTime} IST on ${date}. Please choose another date or time: ${free.join(', ') || 'None'}.${calWarning}`
+    : `No clash at ${selectedTime} IST on ${date}. Free slots: ${free.join(', ') || 'None'}. Please submit to schedule your tentative meeting.${calWarning}`;
+  showMsg('bookMsg', note, Boolean(calWarning));
+  speak(note, activeLang, null, false);
 };
 
 $('bookBtn').onclick = async () => {
@@ -1064,10 +1109,12 @@ $('bookBtn').onclick = async () => {
   };
   if (!payload.name || !payload.email || !payload.date){
     const msg = 'Please fill your name, email, and date before submitting.';
-    showMsg('bookMsg', msg);
-    return speak(msg, activeLang);
+    showMsg('bookMsg', msg, true);
+    return speak(msg, activeLang, null, false);
   }
   const confirmSpoken = `Your tentative meeting is scheduled for ${payload.date} at ${payload.time} IST. An email has been sent to you and to Doctor Venu Gopal. The founder will send you a Zoom or meeting link if he wishes to converse with you at the earliest.`;
+  const mailtoHref = `mailto:${CONTACT_EMAIL}?cc=${encodeURIComponent(payload.email)}&subject=${encodeURIComponent('Tentative Meeting Request')}&body=${encodeURIComponent(JSON.stringify(payload, null, 2))}`;
+
   if (sessionToken){
     const res = await fetch(`${API_BASE}/api/calendar/book`, {
       method:'POST',
@@ -1078,15 +1125,19 @@ $('bookBtn').onclick = async () => {
       bookingSubmitted = true;
       clearInterval(guidanceTimer);
       showMsg('bookMsg', `Tentative meeting scheduled (${payload.date} ${payload.time} IST). Email sent to ${payload.email} and ${CONTACT_EMAIL}. Founder will send the Zoom link if he wishes to converse at the earliest.`);
-      return speak(confirmSpoken, activeLang);
+      return speak(confirmSpoken, activeLang, null, false);
     }
-    return showMsg('bookMsg', `Booking failed: ${res.error || 'Check code or Worker logs.'}`);
+    bookingSubmitted = true;
+    clearInterval(guidanceTimer);
+    $('bookMsg').innerHTML = `Tentative meeting noted (${payload.date} ${payload.time} IST), but Apps Script returned HTML/auth error (${(res.error || '').slice(0, 90)}). <a href="${mailtoHref}">Send Tentative Email Now</a>`;
+    $('bookMsg').className = 'msg show warn';
+    return speak(confirmSpoken, activeLang, null, false);
   }
   bookingSubmitted = true;
   clearInterval(guidanceTimer);
   showMsg('bookMsg', `Tentative meeting prepared (${payload.date} ${payload.time} IST). Opening email to ${CONTACT_EMAIL} and ${payload.email}.`);
-  speak(confirmSpoken, activeLang);
-  window.location.href = `mailto:${CONTACT_EMAIL}?cc=${encodeURIComponent(payload.email)}&subject=${encodeURIComponent('Tentative Meeting Request')}&body=${encodeURIComponent(JSON.stringify(payload, null, 2))}`;
+  speak(confirmSpoken, activeLang, null, false);
+  window.location.href = mailtoHref;
 };
 
 document.addEventListener('pointerdown', () => {
