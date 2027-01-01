@@ -294,6 +294,7 @@ const API_BASE = 'https://junior.venuannamdas1976.workers.dev';
 const CONTACT_EMAIL = 'venuannamdas1976@gmail.com';
 const RING_MS = 13000;
 const CONNECTING_TEXT = 'call with Junior Venu Gopal is getting connect, please wait till it loads...';
+const WELCOME_SPOKEN = 'Welcome. Call with Junior Venu Gopal is connected. Press 1 to 8, 9 to send, or press M for the Telephone Agent.';
 
 const clips = {
   welcome:'assets/00.mp4', 1:'assets/01.mp4', 2:'assets/02.mp4', 3:'assets/03.mp4',
@@ -542,7 +543,6 @@ function speak(text, lang = activeLang, onEnd = null, logLine = true){
         done();
       };
       window.speechSynthesis.speak(u);
-      // Safety timer in case a browser drops onend
       setTimeout(() => {
         if (!finished && !window.speechSynthesis.speaking) done();
       }, Math.max(4000, spokenText.length * 95));
@@ -704,6 +704,9 @@ function pickupCall(){
     welcomeDone = true;
     applyKeypadRules();
     $('statusText').textContent = 'Choose 1–8, 9 to send, or M for Telephone Agent.';
+    if (!document.body.classList.contains('phone-mode') && !unlocked){
+      speak(WELCOME_SPOKEN, activeLang, null, false);
+    }
   });
 }
 
@@ -1081,6 +1084,11 @@ $('bookBtn').onclick = async () => {
   window.location.href = `mailto:${CONTACT_EMAIL}?cc=${encodeURIComponent(payload.email)}&subject=${encodeURIComponent('Tentative Meeting Request')}&body=${encodeURIComponent(JSON.stringify(payload, null, 2))}`;
 };
 
+document.addEventListener('pointerdown', () => {
+  unlockAudioContext();
+  refreshVoices();
+}, { once: true });
+
 window.addEventListener('DOMContentLoaded', () => {
   refreshVoices();
   if ('speechSynthesis' in window){
@@ -1092,4 +1100,3 @@ window.addEventListener('DOMContentLoaded', () => {
 </script>
 </body>
 </html>
-
