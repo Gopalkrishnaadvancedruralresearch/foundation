@@ -110,10 +110,12 @@ body.phone-mode #faceIdle{opacity:1;z-index:1}
 body.phone-mode .phone-hud{display:flex}
 .phone-top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px}
 .phone-pill{background:rgba(16,46,69,.82);border:1px solid rgba(255,255,255,.25);border-radius:99px;padding:6px 11px;font-weight:700}
-.phone-drawer{background:rgba(16,46,69,.88);border:1px solid rgba(255,255,255,.22);border-radius:16px;padding:12px;display:grid;gap:8px;backdrop-filter:blur(2px)}
+.phone-drawer{background:rgba(16,46,69,.9);border:1px solid rgba(255,255,255,.22);border-radius:16px;padding:12px;display:grid;gap:8px;backdrop-filter:blur(2px)}
 .phone-row{display:flex;gap:8px;flex-wrap:wrap}
 .phone-hud input,.phone-hud select{background:rgba(255,255,255,.94);color:#12324a;margin-top:0;flex:1;min-width:120px}
-.phone-transcript{font-size:13px;line-height:1.35;max-height:108px;overflow:auto;color:#e6f2f7}
+.phone-transcript{font-size:13px;line-height:1.35;max-height:112px;overflow:auto;color:#e6f2f7}
+.voice-note{font-size:11px;color:#fde68a;display:none}
+.voice-note.show{display:block}
 .badge{display:inline-block;padding:3px 9px;border-radius:99px;font-size:11px;font-weight:700;background:#fef3c7;color:#92400e}
 .badge.ok{background:#dcfce7;color:#166534}
 
@@ -164,10 +166,14 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 16px 24p
       <div class="phone-hud" id="phoneHud">
         <div class="phone-top">
           <span class="phone-pill" id="phoneTimer">LOCKED</span>
-          <button class="mini-btn" id="exitPhoneBtn" type="button">Back to Keypad</button>
+          <div style="display:flex;gap:6px">
+            <button class="mini-btn" id="replayGuideBtn" type="button">🔊 Voice Guide</button>
+            <button class="mini-btn" id="exitPhoneBtn" type="button">Back to Keypad</button>
+          </div>
         </div>
         <div class="phone-drawer">
-          <div class="phone-transcript" id="phoneTranscript">1. Enter your email and press Send Passcode. 2. Enter the 4-letter PIN here and press Unlock.</div>
+          <div class="phone-transcript" id="phoneTranscript">Please fill your email to get the 4-letter passcode, then enter it and press Unlock to continue talking.</div>
+          <div class="voice-note" id="voiceNote">Browser voice output unavailable or muted—check system volume or device TTS settings.</div>
           <div class="phone-row">
             <select id="phoneLang">
               <option value="en-IN" selected>English (IN)</option>
@@ -305,12 +311,12 @@ const ROLE_FORMS = {
   8:{ title:'Hobbies & Projects Enquiry', org:'Affiliation (Optional)', extra:'Topic (Electronics / Robotics)', desc:'Questions about Arduino, circuits, or personal projects.' }
 };
 
-const LANG_PROMPTS = {
-  'en-IN':'You are in Telephone Agent mode. Please enter your email and press Send Passcode, then enter your 4-letter PIN to begin our live call.',
-  'te-IN':'మీరు టెలిఫోన్ ఏజెంట్ మోడ్‌లో ఉన్నారు. దయచేసి మీ ఈమెయిల్ నమోదు చేసి పాస్‌కోడ్ పంపండి, తర్వాత 4-అక్షరాల పిన్ ఎంటర్ చేయండి.',
-  'hi-IN':'आप टेलीफोन एजेंट मोड में हैं। कृपया अपना ईमेल डालें और पासकोड भेजें, फिर 4-अक्षर का पिन दर्ज करें।',
-  'ta-IN':'நீங்கள் தொலைபேசி முகவர் பயன்முறையில் உள்ளீர்கள். மின்னஞ்சல் உள்ளிட்டு கடவுச்சொல் அனுப்பவும், பின் 4-எழுத்து பின் உள்ளிடவும்.',
-  'kn-IN':'ನೀವು ಟೆಲಿಫೋನ್ ಏಜೆಂಟ್ ಮೋಡ್‌ನಲ್ಲಿದ್ದೀರಿ. ಇಮೇಲ್ ನಮೂದಿಸಿ ಪಾಸ್‌ಕೋಡ್ ಕಳುಹಿಸಿ, ನಂತರ 4-ಅಕ್ಷರದ ಪಿನ್ ನಮೂದಿಸಿ.'
+const LANG_LOCK_GUIDANCE = {
+  'en-IN':'Please fill your email address to get your four letter passcode. Once it arrives, type it in the PIN box and press the Unlock button to continue talking with me.',
+  'te-IN':'దయచేసి నాలుగు అక్షరాల పాస్‌కోడ్ కోసం మీ ఈమెయిల్ నమోదు చేయండి. వచ్చిన తర్వాత పిన్ బాక్స్‌లో వేసి అన్‌లాక్ బటన్ నొక్కండి, అప్పుడు మనం మాట్లాడటం కొనసాగించవచ్చు.',
+  'hi-IN':'कृपया चार अक्षर का पासकोड पाने के लिए अपना ईमेल भरें। आने के बाद पिन बॉक्स में डालें और बात जारी रखने के लिए अनलॉक बटन दबाएं।',
+  'ta-IN':'நான்கு எழுத்து கடவுச்சொல்லுக்கு உங்கள் மின்னஞ்சலை நிரப்பவும். வந்ததும் பின் பெட்டியில் இட்டு தொடர்ந்து பேச அன்லாக் பொத்தானை அழுத்தவும்.',
+  'kn-IN':'ನಾಲ್ಕು ಅಕ್ಷರದ ಪಾಸ್‌ಕೋಡ್ ಪಡೆಯಲು ನಿಮ್ಮ ಇಮೇಲ್ ಭರ್ತಿ ಮಾಡಿ. ಬಂದ ನಂತರ ಪಿನ್ ಬಾಕ್ಸ್‌ನಲ್ಲಿ ಹಾಕಿ ಮತ್ತು ಮಾತನಾಡುವುದನ್ನು ಮುಂದುವರಿಸಲು ಅನ್‌ಲಾಕ್ ಬಟನ್ ಒತ್ತಿ.'
 };
 
 const $ = id => document.getElementById(id);
@@ -322,7 +328,15 @@ let isPlaying = false, selectedOption = null, lockedOption = null, studentFormRe
 let unlocked = false, sessionToken = null, secondsLeft = 0, warnedOneMin = false, sessionTimer = null;
 let activeLang = 'en-IN', history = [], recognition = null, savedPasscodeEmail = '';
 let sendCooldownTimer = null, autoConverse = false, agentSpeaking = false, restartTimer = null;
-let guidanceTimer = null, lastSpeechAt = 0, nudgeCount = 0, bookingSubmitted = false;
+let guidanceTimer = null, lockGuideTimer = null, lastSpeechAt = 0, nudgeCount = 0, bookingSubmitted = false;
+let cachedVoices = [];
+
+function refreshVoices(){
+  if (!('speechSynthesis' in window)) return [];
+  const list = window.speechSynthesis.getVoices() || [];
+  if (list.length) cachedVoices = list;
+  return cachedVoices;
+}
 
 function cleanSpeech(text){
   return String(text || '')
@@ -333,8 +347,8 @@ function cleanSpeech(text){
 }
 
 function pickIndianMaleVoice(lang){
-  if (!('speechSynthesis' in window)) return null;
-  const voices = window.speechSynthesis.getVoices() || [];
+  const voices = refreshVoices();
+  if (!voices.length) return null;
   const prefix = (lang || 'en-IN').toLowerCase();
   const langVoices = voices.filter(v =>
     v.lang.toLowerCase() === prefix ||
@@ -346,14 +360,21 @@ function pickIndianMaleVoice(lang){
     voices.find(v => /india|indian/i.test(v.name) && maleHints.test(v.name)) ||
     langVoices[0] ||
     voices.find(v => /india|indian/i.test(v.name)) ||
-    null
+    voices[0]
   );
+}
+
+function unlockAudioContext(){
+  try {
+    if (!ringAudioCtx) ringAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (ringAudioCtx.state === 'suspended') ringAudioCtx.resume().catch(() => {});
+  } catch (_) {}
 }
 
 function playSynthRing(){
   try {
-    if (!ringAudioCtx) ringAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (ringAudioCtx.state === 'suspended') ringAudioCtx.resume();
+    unlockAudioContext();
+    if (!ringAudioCtx) return;
     const osc1 = ringAudioCtx.createOscillator();
     const osc2 = ringAudioCtx.createOscillator();
     const gain = ringAudioCtx.createGain();
@@ -387,10 +408,6 @@ function stopRingSound(){
     ringAudioEl.pause();
     ringAudioEl.currentTime = 0;
     ringAudioEl = null;
-  }
-  if (ringAudioCtx){
-    ringAudioCtx.close().catch(() => {});
-    ringAudioCtx = null;
   }
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
 }
@@ -457,6 +474,14 @@ function hasFormDetailsFilled(){
   return Boolean($('name').value.trim() && $('email').value.trim() && $('date').value);
 }
 
+function startLockGuidanceLoop(){
+  clearInterval(lockGuideTimer);
+  lockGuideTimer = setInterval(() => {
+    if (unlocked || terminated || !document.body.classList.contains('phone-mode')) return;
+    speak(LANG_LOCK_GUIDANCE[activeLang] || LANG_LOCK_GUIDANCE['en-IN'], activeLang, null, false);
+  }, 15000);
+}
+
 function startGuidanceLoop(){
   clearInterval(guidanceTimer);
   guidanceTimer = setInterval(() => {
@@ -469,48 +494,75 @@ function startGuidanceLoop(){
     const line = hasFormDetailsFilled()
       ? 'I see your details are filled. Please click Confirm Calendar Booking to submit, and I will send the tentative meeting email right away.'
       : 'Whenever you are ready, please fill your details in the booking form on the right. I will check Doctor Venu Gopal free time, and if there is any clash I will let you know so you can change the date and time.';
-    if (nudgeCount <= 6) speak(line, activeLang);
+    if (nudgeCount <= 6) speak(line, activeLang, null, false);
   }, 15000);
 }
 
-function speak(text, lang = activeLang, onEnd = null){
+function speak(text, lang = activeLang, onEnd = null, logLine = true){
   const spokenText = cleanSpeech(text);
   clearTimeout(restartTimer);
   if (recognition){ try{ recognition.stop(); }catch(_){} }
   agentSpeaking = true;
   lastSpeechAt = Date.now();
   $('statusText').textContent = spokenText;
-  if (document.body.classList.contains('phone-mode')) appendLog('AI Junior', spokenText);
+  if (logLine && document.body.classList.contains('phone-mode')) appendLog('AI Junior', spokenText);
+
   if (!('speechSynthesis' in window)){
     agentSpeaking = false;
+    $('voiceNote').classList.add('show');
     if (onEnd) setTimeout(onEnd, 350);
     return;
   }
-  window.speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(spokenText);
-  const voice = pickIndianMaleVoice(lang);
-  u.lang = voice ? voice.lang : lang;
-  if (voice) u.voice = voice;
-  u.volume = 1.0;
-  // Sweet, calm, slow-pitched Indian male cadence
-  u.rate = 0.82;
-  u.pitch = 0.70;
-  u.onend = () => {
-    agentSpeaking = false;
-    lastSpeechAt = Date.now();
-    if (onEnd) onEnd();
-    else if (autoConverse && unlocked && !terminated){
-      restartTimer = setTimeout(() => startMic(), 450);
+
+  const runUtterance = () => {
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(spokenText);
+      const voice = pickIndianMaleVoice(lang);
+      u.lang = voice ? voice.lang : lang;
+      if (voice) u.voice = voice;
+      u.volume = 1.0;
+      u.rate = 0.82;
+      u.pitch = 0.70;
+      let finished = false;
+      const done = () => {
+        if (finished) return;
+        finished = true;
+        agentSpeaking = false;
+        lastSpeechAt = Date.now();
+        if (onEnd) onEnd();
+        else if (autoConverse && unlocked && !terminated){
+          restartTimer = setTimeout(() => startMic(), 450);
+        }
+      };
+      u.onstart = () => $('voiceNote').classList.remove('show');
+      u.onend = done;
+      u.onerror = () => {
+        $('voiceNote').classList.add('show');
+        done();
+      };
+      window.speechSynthesis.speak(u);
+      // Safety timer in case a browser drops onend
+      setTimeout(() => {
+        if (!finished && !window.speechSynthesis.speaking) done();
+      }, Math.max(4000, spokenText.length * 95));
+    } catch (_) {
+      agentSpeaking = false;
+      $('voiceNote').classList.add('show');
+      if (onEnd) setTimeout(onEnd, 350);
     }
   };
-  u.onerror = () => {
-    agentSpeaking = false;
-    lastSpeechAt = Date.now();
-    if (autoConverse && unlocked && !terminated){
-      restartTimer = setTimeout(() => startMic(), 500);
-    }
-  };
-  window.speechSynthesis.speak(u);
+
+  if (!refreshVoices().length){
+    const prevHandler = window.speechSynthesis.onvoiceschanged;
+    window.speechSynthesis.onvoiceschanged = () => {
+      if (typeof prevHandler === 'function') prevHandler();
+      runUtterance();
+    };
+    setTimeout(runUtterance, 250);
+  } else {
+    runUtterance();
+  }
 }
 
 function stopVideo(){
@@ -604,6 +656,7 @@ function setUnlocked(isUnlocked, token = null, maxSeconds = 600){
     $('phoneTimer').textContent = 'LOCKED';
     return;
   }
+  clearInterval(lockGuideTimer);
   badge.classList.add('ok');
   secondsLeft = maxSeconds;
   badge.textContent = 'ACTIVE · 10 MIN';
@@ -612,11 +665,11 @@ function setUnlocked(isUnlocked, token = null, maxSeconds = 600){
     const s = String(secondsLeft % 60).padStart(2,'0');
     $('phoneTimer').textContent = `${m}:${s}`;
     if (secondsLeft === 60 && !warnedOneMin){
-      warnedOneMin = true; speak('One minute remaining on your email passcode session.');
+      warnedOneMin = true; speak('One minute remaining on your email passcode session.', activeLang, null, false);
     }
     if (secondsLeft <= 0){
       clearInterval(sessionTimer); clearInterval(guidanceTimer); setUnlocked(false);
-      speak('Your 10-minute session ended. You can still confirm your booking.');
+      speak('Your 10-minute session ended. You can still confirm your booking.', activeLang, null, false);
     }
     secondsLeft--;
   };
@@ -638,6 +691,7 @@ function startRingWait(durationMs = RING_MS){
 }
 
 function pickupCall(){
+  unlockAudioContext();
   if (callStarted) return;
   terminated = false;
   callStarted = true;
@@ -661,6 +715,7 @@ function terminateCall(){
   studentFormRecorded = false;
   clearTimeout(restartTimer);
   clearInterval(guidanceTimer);
+  clearInterval(lockGuideTimer);
   stopRingSound();
   clearTimeout(ringTimer); clearInterval(ringCountdown);
   stopVideo();
@@ -680,6 +735,7 @@ function terminateCall(){
 
 function enterPhoneMode(){
   if (terminated) return;
+  unlockAudioContext();
   stopVideo();
   hideEnquiryForm();
   $('padOverlay').classList.remove('show');
@@ -689,13 +745,18 @@ function enterPhoneMode(){
     $('phoneEmail').value = savedPasscodeEmail;
   }
   activeLang = $('phoneLang').value;
-  $('statusText').textContent = LANG_PROMPTS[activeLang] || LANG_PROMPTS['en-IN'];
-  $('phoneTranscript').textContent = LANG_PROMPTS[activeLang] || LANG_PROMPTS['en-IN'];
+  const guide = LANG_LOCK_GUIDANCE[activeLang] || LANG_LOCK_GUIDANCE['en-IN'];
+  $('phoneTranscript').textContent = guide;
+  if (!unlocked){
+    speak(guide, activeLang, null, false);
+    startLockGuidanceLoop();
+  }
 }
 
 function exitPhoneMode(){
   clearTimeout(restartTimer);
   clearInterval(guidanceTimer);
+  clearInterval(lockGuideTimer);
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
   if (recognition){ try{ recognition.stop(); }catch(_){} }
   document.body.classList.remove('phone-mode', 'has-right');
@@ -713,9 +774,19 @@ $('exitPhoneBtn').onclick = exitPhoneMode;
 $('stopBtn').onclick = terminateCall;
 $('hangupPhoneBtn').onclick = terminateCall;
 
+$('replayGuideBtn').onclick = () => {
+  unlockAudioContext();
+  const guide = unlocked
+    ? 'We are on a live call. Please fill your details in the booking form on the right, or speak to ask your question.'
+    : (LANG_LOCK_GUIDANCE[activeLang] || LANG_LOCK_GUIDANCE['en-IN']);
+  speak(guide, activeLang, null, false);
+};
+
 $('phoneLang').onchange = () => {
   activeLang = $('phoneLang').value;
-  $('phoneTranscript').textContent = LANG_PROMPTS[activeLang] || LANG_PROMPTS['en-IN'];
+  const guide = LANG_LOCK_GUIDANCE[activeLang] || LANG_LOCK_GUIDANCE['en-IN'];
+  $('phoneTranscript').textContent = guide;
+  if (!unlocked) speak(guide, activeLang, null, false);
 };
 
 document.querySelectorAll('.opt-key').forEach(btn => {
@@ -767,11 +838,13 @@ $('enqSendBtn').onclick = sendEnquiry;
 $('verifyKey').onclick = () => playClip('verify', sendEnquiry, false);
 
 async function requestPasscode(email){
+  unlockAudioContext();
   const target = (email || savedPasscodeEmail || '').trim();
   if (!target.includes('@')){
     const msg = 'Enter a valid email ID first.';
     showMsg('authMsg', msg);
     $('phoneTranscript').textContent = msg;
+    speak(msg, activeLang, null, false);
     return;
   }
   syncPasscodeEmail(target);
@@ -786,9 +859,10 @@ async function requestPasscode(email){
 
   if (res.ok){
     startSendCooldown(60);
-    const msg = `4-letter passcode sent to ${target}. Check Inbox & Spam, then enter it below and press Unlock.`;
+    const msg = `Passcode sent to ${target}. Please check your Inbox or Spam, type the 4-letter PIN, and press Unlock to continue talking.`;
     showMsg('authMsg', msg);
     $('phoneTranscript').textContent = msg;
+    speak(msg, activeLang, null, false);
   } else {
     btn.disabled = false;
     btn.classList.remove('sent-red');
@@ -840,11 +914,13 @@ async function sendAgentTurn(text){
 }
 
 async function verifyCode(rawCode){
+  unlockAudioContext();
   const code = (rawCode || '').trim().toUpperCase();
   if (!/^[A-Z]{4}$/.test(code)){
-    const msg = 'Enter a 4-letter email passcode.';
+    const msg = 'Please enter the 4-letter passcode and press Unlock.';
     showMsg('authMsg', msg);
     $('phoneTranscript').textContent = msg;
+    speak(msg, activeLang, null, false);
     return;
   }
   const res = await fetch(`${API_BASE}/api/verify-code`, {
@@ -854,6 +930,7 @@ async function verifyCode(rawCode){
     const msg = res.error || 'Invalid or expired code.';
     showMsg('authMsg', msg);
     $('phoneTranscript').textContent = msg;
+    speak(msg, activeLang, null, false);
     return;
   }
   if (res.email) syncPasscodeEmail(res.email);
@@ -907,11 +984,13 @@ async function startMic(){
 }
 
 $('micBtn').onclick = $('phoneMicBtn').onclick = () => {
+  unlockAudioContext();
   autoConverse = true;
   startMic();
 };
 
 $('phoneInterruptBtn').onclick = () => {
+  unlockAudioContext();
   clearTimeout(restartTimer);
   agentSpeaking = false;
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
@@ -1003,11 +1082,14 @@ $('bookBtn').onclick = async () => {
 };
 
 window.addEventListener('DOMContentLoaded', () => {
-  if ('speechSynthesis' in window) window.speechSynthesis.getVoices();
+  refreshVoices();
+  if ('speechSynthesis' in window){
+    window.speechSynthesis.onvoiceschanged = refreshVoices;
+  }
   disableAllButtons();
   startRingWait(RING_MS);
 });
 </script>
 </body>
 </html>
-```[cite: 2, 3]
+```[cite: 3]
