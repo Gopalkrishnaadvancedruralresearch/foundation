@@ -91,13 +91,14 @@ input,textarea,select{width:100%;border:1px solid #cbd8df;border-radius:8px;padd
 #enquiryPanel,#mPanel{display:none}
 body.form-open #enquiryPanel{display:block}
 body.phone-mode #enquiryPanel{display:none}
-body.phone-mode #mPanel{display:block}
+body.phone-mode.session-unlocked #mPanel{display:block}
 
 body.phone-mode header,
 body.phone-mode footer,
 body.phone-mode .controls,
 body.phone-mode .status-bar{display:none}
 body.phone-mode main{max-width:1040px;margin:16px auto;grid-template-columns:minmax(320px,460px) 1fr}
+body.phone-mode:not(.session-unlocked) main{grid-template-columns:minmax(320px,460px);justify-content:center}
 body.phone-mode .portrait-box{max-width:100%;aspect-ratio:3/4}
 body.phone-mode #avatarVideo{display:none}
 body.phone-mode #faceIdle{opacity:1;z-index:1}
@@ -157,7 +158,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:10px 16px 24p
           <button class="key c5 opt-key" data-option="5" disabled><span class="num">5</span><strong>VISITOR</strong></button>
           <button class="key c6 opt-key" data-option="6" disabled><span class="num">6</span><strong>PARTNER</strong></button>
           <button class="key c7 opt-key" data-option="7" disabled><span class="num">7</span><strong>RESEARCH</strong></button>
-          <button class="key c8 opt-key" data-option="8" disabled><span class="num">8</span><strong>HOBBIES</strong></button>
+          <button class="key c8 opt-key" data-option="8" disabled><span class="num">8</span><strong>STAFF</strong></button>
           <button class="key c9" id="verifyKey" disabled><span class="num">9</span><strong>VERIFY &amp; SEND</strong></button>
           <button class="key cm" id="moreKey" disabled><span class="num">M</span><strong>MORE · TELEPHONE AGENT</strong></button>
         </div>
@@ -309,7 +310,7 @@ const ROLE_FORMS = {
   5:{ title:'Visitor Enquiry', org:'City / Organisation', extra:'Purpose of Visit', desc:'General visitor message or introduction.' },
   6:{ title:'Partner / Industry Enquiry', org:'Organisation / Company', extra:'Partnership Area', desc:'Institutional or industry collaboration enquiry.' },
   7:{ title:'Research & SHM Enquiry', org:'Lab / University', extra:'Research Topic', desc:'Questions on SHM, PZT/EMI, or SingBha EMCD research.' },
-  8:{ title:'Hobbies & Projects Enquiry', org:'Affiliation (Optional)', extra:'Topic (Electronics / Robotics)', desc:'Questions about Arduino, circuits, or personal projects.' }
+  8:{ title:'Staff Enquiry', org:'Department / Office', extra:'Role / Designation', desc:'Staff coordination, administrative support, or internal enquiry for Doctor Venu Gopal.' }
 };
 
 const LANG_LOCK_GUIDANCE = {
@@ -478,9 +479,10 @@ function hasFormDetailsFilled(){
 function startLockGuidanceLoop(){
   clearInterval(lockGuideTimer);
   lockGuideTimer = setInterval(() => {
-    if (unlocked || terminated || !document.body.classList.contains('phone-mode')) return;
+    if (unlocked || terminated || agentSpeaking || !document.body.classList.contains('phone-mode')) return;
+    if ($('phoneEmail').value.trim()) return;
     speak(LANG_LOCK_GUIDANCE[activeLang] || LANG_LOCK_GUIDANCE['en-IN'], activeLang, null, false);
-  }, 15000);
+  }, 5000);
 }
 
 function startGuidanceLoop(){
@@ -488,7 +490,7 @@ function startGuidanceLoop(){
   guidanceTimer = setInterval(() => {
     if (!unlocked || terminated || agentSpeaking || bookingSubmitted) return;
     if (!document.body.classList.contains('phone-mode')) return;
-    if (Date.now() - lastSpeechAt < 13000) return;
+    if (Date.now() - lastSpeechAt < 5000) return;
     if (recognition && $('status').textContent === 'LISTENING...') return;
 
     nudgeCount++;
@@ -496,7 +498,7 @@ function startGuidanceLoop(){
       ? 'I see your details are filled. Please click Confirm Calendar Booking to submit, and I will send the tentative meeting email right away.'
       : 'Whenever you are ready, please fill your details in the booking form on the right. I will check Doctor Venu Gopal free time, and if there is any clash I will let you know so you can change the date and time.';
     if (nudgeCount <= 6) speak(line, activeLang, null, false);
-  }, 15000);
+  }, 5000);
 }
 
 function speak(text, lang = activeLang, onEnd = null, logLine = true){
@@ -644,6 +646,7 @@ function startSendCooldown(seconds = 60){
 function setUnlocked(isUnlocked, token = null, maxSeconds = 600){
   unlocked = isUnlocked;
   sessionToken = token;
+  document.body.classList.toggle('session-unlocked', Boolean(isUnlocked));
   clearInterval(sessionTimer); warnedOneMin = false;
   const badge = $('accessBadge');
   $('micBtn').disabled = !isUnlocked || !welcomeDone || terminated;
@@ -726,7 +729,7 @@ function terminateCall(){
   if ('speechSynthesis' in window) window.speechSynthesis.cancel();
   setUnlocked(false);
   hideEnquiryForm();
-  document.body.classList.remove('phone-mode', 'has-right');
+  document.body.classList.remove('phone-mode', 'has-right', 'session-unlocked');
   $('padOverlay').classList.remove('show');
   $('liveChatRow').style.display = 'none';
   disableAllButtons();
@@ -743,7 +746,8 @@ function enterPhoneMode(){
   hideEnquiryForm();
   $('padOverlay').classList.remove('show');
   $('ringOverlay').classList.add('hidden');
-  document.body.classList.add('phone-mode', 'has-right');
+  document.body.classList.add('phone-mode');
+  document.body.classList.toggle('has-right', unlocked);
   if (savedPasscodeEmail){
     $('phoneEmail').value = savedPasscodeEmail;
   }
